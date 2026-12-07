@@ -840,19 +840,23 @@ blockquote footer{display:flex;gap:12px;align-items:center;margin-top:22px}block
 @container (max-width:420px){.as-phones.n2 .ph{zoom:.58}.as-phones.n2{gap:10px}}
 @container (max-width:370px){.as-phones.n2 .ph{zoom:.53}.as-phones.n2{gap:8px}}
 @container (max-width:340px){.as-phones .ph{zoom:.9}.as-phones.n2 .ph{zoom:.48}}
-@container (max-width:700px){.as.mv-app{padding-top:0;padding-inline:0;gap:28px}.as.mv-app .as-copy{padding-inline:clamp(16px,3cqw,40px)}.as.mv-app .as-phones{order:-1;flex-direction:column;align-items:center;gap:0;padding:0;margin:0}.as.mv-app .as-phones .ph{width:270px;zoom:1.15;aspect-ratio:9/19.5;border-radius:0;background:none;padding:0;box-shadow:none;margin:0}.as.mv-app .ph-scr{border-radius:0;padding-top:38px}.as.mv-app .ph-scr::before{display:none}.s-nav:has(.m-off){display:none}}
-@container (min-width:320px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.1852}}
-@container (min-width:340px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.2593}}
-@container (min-width:360px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.3333}}
-@container (min-width:375px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.3889}}
-@container (min-width:390px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.4444}}
-@container (min-width:400px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.4815}}
-@container (min-width:414px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.5333}}
-@container (min-width:428px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.5852}}
-@container (min-width:460px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.7037}}
-@container (min-width:500px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:1.8519}}
-@container (min-width:560px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:2.0741}}
-@container (min-width:640px) and (max-width:700px){.as.mv-app .as-phones .ph{zoom:2.3704}}
+@container (max-width:700px){.as.mv-app{padding-top:0;padding-inline:0;gap:28px}.as.mv-app .as-copy{padding-inline:clamp(16px,3cqw,40px)}.as.mv-app .as-phones{order:-1;flex-direction:column;align-items:center;gap:0;padding:0;margin:0}.as.mv-app .as-phones .ph{--zw:1.15;--zh:9;--z:min(var(--zw),var(--zh));width:calc(100cqw / var(--z));zoom:var(--z);aspect-ratio:auto;height:calc(100svh / var(--z));min-height:calc(560px / var(--z));max-height:calc(100cqw / var(--z) * 19.5 / 9);border-radius:0;background:none;padding:0;box-shadow:none;margin:0}.as.mv-app .ph-scr{border-radius:0;padding-top:38px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}.as.mv-app .ph-scr::before{display:none}.s-nav:has(.m-off){display:none}}
+@container (min-width:320px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.1852}}
+@container (min-width:340px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.2593}}
+@container (min-width:360px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.3333}}
+@container (min-width:375px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.3889}}
+@container (min-width:390px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.4444}}
+@container (min-width:400px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.4815}}
+@container (min-width:414px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.5333}}
+@container (min-width:428px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.5852}}
+@container (min-width:460px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.7037}}
+@container (min-width:500px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:1.8519}}
+@container (min-width:560px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:2.0741}}
+@container (min-width:640px) and (max-width:700px){.as.mv-app .as-phones .ph{--zw:2.3704}}
+@media (max-height:840px){.as.mv-app .as-phones .ph{--zh:1.5}}
+@media (max-height:760px){.as.mv-app .as-phones .ph{--zh:1.34}}
+@media (max-height:700px){.as.mv-app .as-phones .ph{--zh:1.22}}
+@media (max-height:620px){.as.mv-app .as-phones .ph{--zh:1.05}}
 /* ---- component showcase ---- */
 .kit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .kt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;box-shadow:var(--cardSh,none)}.kt.wide{grid-column:span 2}
