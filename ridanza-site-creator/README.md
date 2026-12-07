@@ -6,6 +6,10 @@ A no-code, no-AI, drag-and-drop website builder whose building blocks come from 
 
 ## What you can do
 
+- **Home screen** (opens first, and the Web Stacker logo returns to it): start a blank site or pick a template;
+  reopen, export, duplicate or delete your projects; import a site file; upload images that every project can use.
+  Projects and media are saved in this browser.
+
 - **Start from a template**: Ride app launch (the full Ridanza page), Product page, Riding club, Vlog, Online shop, Link in bio, Video channel, Blank page.
   "Use for this page" replaces the page; "Add its sections" appends them.
 - **Drag sections** (28 of them, including shop, video and social blocks) from the Sections drawer to a blue drop line between sections, or click to add below the selection.

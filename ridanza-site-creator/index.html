@@ -149,6 +149,30 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
 #pvScroll.mob .site{width:390px;margin:0 auto;border-radius:28px;box-shadow:0 0 0 10px #000}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;background:#16181c;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .mobtabs{display:none}
+.home{position:fixed;inset:0;z-index:120;background:var(--ui2);overflow:auto}
+.home[hidden]{display:none}
+.home-in{max-width:1180px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 60px}
+.home-top{display:flex;align-items:center;gap:10px;height:64px;background:none;border:0;padding:0}
+.home h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:24px 0 6px}
+.home h2{font-size:20px;margin:40px 0 4px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.hcard{display:grid;align-content:start;gap:4px;text-align:left;background:var(--ui);border:1px solid var(--ln);border-radius:12px;padding:10px 10px 14px;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+.hcard:hover,.hcard:focus-visible{border-color:var(--sel);transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.08)}
+.hcard>b{font-size:14px;margin-top:6px}.hcard>small{color:var(--mut);font-size:12.5px;line-height:1.35}
+.hthumb{display:block;position:relative;height:150px;border-radius:8px;overflow:hidden;background:#111;pointer-events:none}
+.hthumb .site{position:absolute;left:0;top:0;width:1200px;transform:scale(.2);transform-origin:0 0}
+.hthumb.plus{display:grid;place-items:center;background:var(--ui2);border:1.5px dashed var(--ln)}.hthumb.plus b{font-size:44px;font-weight:400;color:var(--sel)}
+.blankc:hover .hthumb.plus{border-color:var(--sel)}
+.hacts{display:flex;gap:6px;margin-top:8px}
+button.brand{border:0;background:none;padding:0 6px;font-weight:700}
+.hgrid.media{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.hdrop{display:grid;place-content:center;min-height:150px;background:var(--ui)}
+.hm{position:relative;margin:0;background:var(--ui);border:1px solid var(--ln);border-radius:10px;padding:6px}
+.hm span{display:block;aspect-ratio:1;border-radius:6px;background:#222 center/cover}
+.hm figcaption{font-size:12px;color:var(--mut);padding:6px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-x{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff}
+.hm-x:hover{background:#d93a2b}
+
 @media (max-width:1100px){.hint{display:none}}
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr) 260px 58px}.zoom{right:334px}
@@ -163,7 +187,7 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
 <body>
 <div class="app">
   <header>
-    <span class="brand"><i>W</i><span class="hide-s">Web Stacker</span></span>
+    <button class="brand ib" id="homeBtn" title="All projects and templates"><i>W</i><span class="hide-s">Web Stacker</span></button>
     <input id="siteName" aria-label="Site name" value="">
     <span class="tb">
       <select id="pageSel" class="sel" aria-label="Page"></select>
@@ -188,6 +212,15 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
 </div>
 <div class="zoom"><button class="ib" id="zOut" aria-label="Zoom out">−</button><span id="zLbl">Fit</span><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zFit">Fit</button></div>
 <div class="hint" id="hint"><b>Drag</b> sections and elements from the right-hand panel onto the page. <b>Double-click</b> any text to edit it. Drop a photo on any picture to swap it.</div>
+<div id="home" class="home"><div class="home-in">
+  <header class="home-top"><span class="brand"><i>W</i>Web Stacker</span><span class="grow"></span><button class="btn2" id="homeImport">Import a site file</button></header>
+  <h1>Start a new site</h1><p class="sub">Pick a template or start blank. Every section stays editable, and nothing needs code.</p>
+  <div class="hgrid" id="homeTpl"></div>
+  <h2>Your projects</h2><p class="sub">Saved in this browser. Open one to keep editing.</p>
+  <div class="hgrid" id="homeProj"></div>
+  <h2>Your media</h2><p class="sub">Images you upload here show up under Photos in every project.</p>
+  <div class="hgrid media" id="homeMedia"></div>
+</div></div>
 <div id="pv" hidden><header><b>Preview</b><span class="seg" style="margin-left:12px"><button id="pD" aria-pressed="true">Desktop</button><button id="pM" aria-pressed="false">Phone</button></span><span class="grow"></span><span class="saved" style="color:#aaa" class="hide-s">Scroll to play the animations</span><button class="btn2" id="pvClose">Close preview</button></header><div id="pvScroll"></div></div>
 <div class="modal" id="modal" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 <input type="file" id="fileIn" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>

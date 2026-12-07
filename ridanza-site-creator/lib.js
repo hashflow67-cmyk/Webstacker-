@@ -43,7 +43,7 @@ const a = k => 'asset:' + k;           // stored reference to a built-in asset
 function src(ref, site){                 // resolve a stored image reference to a URL
   if(!ref) return '';
   if(ref.startsWith('asset:')){ const x = A[ref.slice(6)]; return x ? IMG + x.f + '.webp' : ''; }
-  if(ref.startsWith('up:')){ const u = (site && site.uploads || []).find(u => u.id === ref.slice(3)); return u ? u.src : ''; }
+  if(ref.startsWith('up:')){ const id = ref.slice(3); const u = (site && site.uploads || []).find(u => u.id === id) || (globalThis.WS_MEDIA || []).find(u => u.id === id); return u ? u.src : ''; }
   return ref;
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

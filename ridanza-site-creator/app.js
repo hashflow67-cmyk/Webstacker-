@@ -3,14 +3,22 @@
 'use strict';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
-const KEY = 'rsc-site-v1';
+const LIST = 'ws-projects', PK = id => 'ws-proj-' + id;
 const TEXTY = ['heading','text','button','badge'];
 
 { const st = document.createElement('style'); st.textContent = SITE_CSS; document.head.prepend(st); }
 
 /* ---------- state ---------- */
-let site; try { site = JSON.parse(localStorage.getItem(KEY)); } catch(e) { site = null; }
-if(!site || site.version !== 1 || !site.pages) site = blankSite('ridanza');
+/* projects: a list of {id, name, updated, tpl} plus one stored site per project */
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } }, set(k, v){ localStorage.setItem(k, JSON.stringify(v)); }, del(k){ try { localStorage.removeItem(k); } catch(e) {} } };
+let projects = store.get(LIST) || [];
+{ const old = store.get('rsc-site-v1'); if(old && old.pages && !projects.length){ const id = uid('w'); try { store.set(PK(id), old); projects.push({id, name:old.name || 'My site', updated:Date.now()}); store.set(LIST, projects); store.del('rsc-site-v1'); } catch(e) {} } }
+let media = store.get('ws-media') || []; globalThis.WS_MEDIA = media;   // uploads shared by every project
+function saveMedia(){ try { store.set('ws-media', media); return true; } catch(e) { toast('Browser storage is full: the image is kept until you close the page.'); return false; } }
+const allUploads = () => [...media, ...((site && site.uploads) || []).filter(u => !media.some(m => m.id === u.id))];
+function siteForExport(s){ const c = clone(s); c.uploads = c.uploads || []; const ids = new Set((JSON.stringify(c.pages).match(/up:[\w]+/g) || []).map(x => x.slice(3))); for(const id of ids) if(!c.uploads.some(u => u.id === id)){ const m = media.find(u => u.id === id); if(m) c.uploads.push(m); } return c; }
+let projId = null, memOnly = {};       // memOnly keeps projects when browser storage is unavailable
+let site = blankSite('blank');
 let pageId = site.pages[0].id;
 let sel = null;                 // {sid} or {sid, eid}
 let view = 'desktop';
@@ -32,7 +40,7 @@ function snap(){ undoS.push(JSON.stringify(site)); if(undoS.length > 80) undoS.s
 function restore(from, to){ if(!from.length) return; to.push(JSON.stringify(site)); site = JSON.parse(from.pop()); if(!site.pages.find(p => p.id === pageId)) pageId = site.pages[0].id; if(sel && !secById(sel.sid)) sel = null; if(sel && sel.eid && !elById(sel.sid, sel.eid)) sel = {sid:sel.sid}; renderAll(); save(); updUndo(); }
 function updUndo(){ $('#undo').disabled = !undoS.length; $('#redo').disabled = !redoS.length; }
 let saveT;
-function save(){ clearTimeout(saveT); $('#saved').textContent = 'Saving…'; saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(site)); $('#saved').textContent = 'Saved in this browser'; } catch(e) { $('#saved').textContent = 'Not saved: browser storage is full or off. Export JSON to keep your work.'; } }, 400); }
+function save(){ clearTimeout(saveT); $('#saved').textContent = 'Saving…'; saveT = setTimeout(() => { if(!projId) return; const meta = projects.find(p => p.id === projId); if(meta){ meta.name = site.name; meta.updated = Date.now(); } memOnly[projId] = JSON.stringify(site); try { store.set(PK(projId), site); store.set(LIST, projects); $('#saved').textContent = 'Saved in this browser'; } catch(e) { $('#saved').textContent = 'Not saved: browser storage is full or off. Export JSON to keep your work.'; } }, 400); }
 function change(fn, opts={}){ if(!opts.noSnap) snap(); fn(); save(); if(opts.canvasOnly) renderCanvas(); else renderAll(); }
 function toast(msg){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2600); }
 
@@ -122,7 +130,7 @@ function renderDrawer(){
   if(tab === 'photos'){
     h = `<h3 class="pt">Photos</h3><p class="sub">Drag a photo onto any picture to swap it, or onto empty space to add it.</p>
       <label class="drop" id="dropZone" tabindex="0">Upload your images<br><small>PNG, JPG, WebP or GIF. Kept in this browser.</small></label>
-      ${site.uploads.length ? `<p class="grp">Your uploads</p><div class="imgs">${site.uploads.map(u => `<button class="im" data-lib="image" data-ref="up:${u.id}" style="background-image:url('${u.src}')" title="${esc(u.label)}"></button>`).join('')}</div>` : ''}
+      ${allUploads().length ? `<p class="grp">Your uploads</p><div class="imgs">${allUploads().map(u => `<button class="im" data-lib="image" data-ref="up:${u.id}" style="background-image:url('${u.src}')" title="${esc(u.label)}"></button>`).join('')}</div>` : ''}
       <p class="grp">Ridanza pack</p><div class="imgs">${Object.entries(A).map(([k, x]) => `<button class="im" data-lib="image" data-ref="asset:${k}" style="background-image:url('${IMG + x.f}.webp')" title="${esc(x.l)}"></button>`).join('')}</div>
       <p class="sub" style="margin-top:12px">Pack photos and app screens belong to the Ridanza owner. Swap in your own before publishing.</p>`;
   }
@@ -422,8 +430,8 @@ $('#drawer').addEventListener('drop', e => { const z = e.target.closest('#dropZo
 $('#fileIn').addEventListener('change', e => { readFiles(e.target.files); e.target.value = ''; });
 function readFiles(files){
   const list = Array.from(files).filter(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type)); if(!list.length) return toast('Use PNG, JPG, WebP or GIF images.');
-  let left = list.length; snap();
-  for(const f of list){ shrink(f).then(srcUrl => { site.uploads.push({id:uid('u'), src:srcUrl, label:f.name}); if(--left === 0){ save(); tab = 'photos'; renderRail(); renderDrawer(); if(pending){ const p = pending; pending = null; setImg(p, 'up:' + site.uploads[site.uploads.length - 1].id); closeDlg(); } toast(list.length + ' image' + (list.length > 1 ? 's' : '') + ' added to Photos'); } }); }
+  let left = list.length;
+  for(const f of list){ shrink(f).then(srcUrl => { media.push({id:uid('u'), src:srcUrl, label:f.name}); if(--left === 0){ saveMedia(); if(!home.hidden){ renderHome(); toast(list.length + ' image' + (list.length > 1 ? 's' : '') + ' added to your media'); return; } tab = 'photos'; renderRail(); renderDrawer(); if(pending){ const p = pending; pending = null; setImg(p, 'up:' + media[media.length - 1].id); closeDlg(); } toast(list.length + ' image' + (list.length > 1 ? 's' : '') + ' added to Photos'); } }); }
 }
 function shrink(file){ // keep uploads small enough for browser storage
   return new Promise(res => { const r = new FileReader(); r.onload = () => { if(file.type === 'image/gif') return res(r.result); const im = new Image(); im.onload = () => { const m = 1600, k = Math.min(1, m / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/webp', .85)); }; im.onerror = () => res(r.result); im.src = r.result; }; r.readAsDataURL(file); });
@@ -474,7 +482,7 @@ modal.addEventListener('pointerdown', e => { if(e.target === modal) closeDlg(); 
 function confirmDlg(title, body, ok, fn){ openDlg(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="acts"><button class="btn2 pri" id="dOk">${esc(ok)}</button><button class="btn2" id="dNo">Cancel</button></div>`); $('#dOk').onclick = () => { closeDlg(); fn(); }; $('#dNo').onclick = closeDlg; }
 function pickImage(path){
   pending = path;
-  const all = [...site.uploads.map(u => ['up:' + u.id, u.src, u.label]), ...Object.entries(A).map(([k, x]) => ['asset:' + k, IMG + x.f + '.webp', x.l])];
+  const all = [...allUploads().map(u => ['up:' + u.id, u.src, u.label]), ...Object.entries(A).map(([k, x]) => ['asset:' + k, IMG + x.f + '.webp', x.l])];
   openDlg(`<h2>Choose an image</h2><p class="sub">Cut-outs are images with a transparent background; they sit in front of the big word.</p><div class="acts"><button class="btn2" id="dUp">Upload from your device</button><button class="btn2" id="dNo">Cancel</button></div><div class="pick">${all.map(([r, s, l]) => `<button class="chk" data-ref="${esc(r)}" title="${esc(l)}"><span style="background-image:url('${esc(s)}')"></span></button>`).join('')}</div>`);
   $('#dNo').onclick = closeDlg; $('#dUp').onclick = () => $('#fileIn').click();
   dlg.querySelector('.pick').onclick = e => { const b = e.target.closest('[data-ref]'); if(!b) return; const p = pending; closeDlg(); setImg(p, b.dataset.ref); };
@@ -497,7 +505,7 @@ $('#zFit').onclick = () => { zoom = 'fit'; layout(); };
 document.addEventListener('keydown', e => {
   const typing = e.target.closest('input,textarea,select,[contenteditable]'); const mod = e.ctrlKey || e.metaKey;
   if(e.key === 'Escape'){ if(!modal.hidden) return closeDlg(); if(!$('#pv').hidden) return closePreview(); if(!typing) select(null); return; }
-  if(typing) return;
+  if(typing || !home.hidden) return;
   if(mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? restore(redoS, undoS) : restore(undoS, redoS); return; }
   if(mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); restore(redoS, undoS); return; }
   if(!sel) return;
@@ -538,14 +546,73 @@ $('#exportBtn').onclick = () => {
   $('#dNo').onclick = closeDlg;
   $('#xOne').onclick = async e => { e.target.textContent = 'Packing images…'; const h = await inlineAssets(exportHTML(site, page())); download((page().slug || 'index') + '.html', h, 'text/html'); e.target.textContent = 'Download this page (.html, images inside)'; };
   $('#xCopy').onclick = () => copy(exportHTML(site, page()), 'HTML');
-  $('#xJson').onclick = () => download((site.name || 'site').replace(/\W+/g, '-').toLowerCase() + '.json', JSON.stringify(site, null, 1), 'application/json');
-  $('#xCopyJson').onclick = () => copy(JSON.stringify(site), 'Site file');
+  $('#xJson').onclick = () => download((site.name || 'site').replace(/\W+/g, '-').toLowerCase() + '.json', JSON.stringify(siteForExport(site), null, 1), 'application/json');
+  $('#xCopyJson').onclick = () => copy(JSON.stringify(siteForExport(site)), 'Site file');
   $('#xImport').onclick = () => $('#jsonIn').click();
   $('#xReset').onclick = () => confirmDlg('Start over from the Ride app template?', 'Your current site is replaced. Undo still works until you reload.', 'Start over', () => change(() => { const keep = site.uploads; site = blankSite('ridanza'); site.uploads = keep; pageId = site.pages[0].id; sel = null; }));
 };
-$('#jsonIn').addEventListener('change', e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if(s.version !== 1 || !Array.isArray(s.pages)) throw 0; for(const p of s.pages) for(const sec of p.sections) if(!SECTIONS[sec.type]) throw 0; change(() => { site = s; site.uploads = site.uploads || []; pageId = site.pages[0].id; sel = null; }); closeDlg(); toast('Site opened'); } catch(err) { toast('That file is not a site file from this builder.'); } }; r.readAsText(f); e.target.value = ''; });
+let importAsNew = false;
+$('#jsonIn').addEventListener('change', e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if(s.version !== 1 || !Array.isArray(s.pages)) throw 0; for(const p of s.pages) for(const sec of p.sections) if(!SECTIONS[sec.type]) throw 0; if(importAsNew || !projId){ importAsNew = false; const id = uid('w'); projects.unshift({id, name:s.name || 'Imported site', updated:Date.now()}); memOnly[id] = JSON.stringify(s); try { store.set(PK(id), s); store.set(LIST, projects); } catch(err) {} closeDlg(); openProject(id, s); toast('Site opened as a new project'); return; }
+      change(() => { site = s; site.uploads = site.uploads || []; pageId = site.pages[0].id; sel = null; }); closeDlg(); toast('Site opened'); } catch(err) { toast('That file is not a site file from this builder.'); } }; r.readAsText(f); e.target.value = ''; });
 
 /* ---------- start ---------- */
-renderRail(); renderAll(); updUndo();
-window.addEventListener('load', () => layout());
+renderRail(); updUndo();
+
+/* ---------- home: templates first, then your projects ---------- */
+const home = $('#home');
+function ago(t){ const m = Math.round((Date.now() - t) / 60000); if(m < 1) return 'just now'; if(m < 60) return m + ' min ago'; const h = Math.round(m / 60); if(h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d + ' days ago'; }
+function loadProj(id){ const raw = memOnly[id] ? JSON.parse(memOnly[id]) : store.get(PK(id)); return raw && raw.pages ? raw : null; }
+function openProject(id, data){
+  const s = data || loadProj(id); if(!s){ toast('That project could not be opened.'); return; }
+  projId = id; site = s; site.uploads = site.uploads || []; pageId = site.pages[0].id; sel = null; undoS.length = redoS.length = 0; updUndo();
+  for(const k in slides) delete slides[k];
+  tab = 'sections'; renderRail(); home.hidden = true; renderAll(); stage.scrollTop = 0; requestAnimationFrame(layout);
+}
+function newProject(tpl){
+  const s = blankSite(tpl); s.name = tpl === 'blank' ? 'Untitled site' : TEMPLATES[tpl].name + ' site';
+  if(tpl === 'blank') s.pages[0].sections[0].props.logo = 'My site';
+  const id = uid('w'); projects.unshift({id, name:s.name, updated:Date.now(), tpl}); memOnly[id] = JSON.stringify(s);
+  try { store.set(PK(id), s); store.set(LIST, projects); } catch(e) { toast('Browser storage is off: this project lasts until you close the page.'); }
+  openProject(id, s);
+}
+function goHome(){ if(editing) endEdit(); clearTimeout(saveT); if(projId){ const meta = projects.find(p => p.id === projId); if(meta){ meta.name = site.name; meta.updated = Date.now(); } memOnly[projId] = JSON.stringify(site); try { store.set(PK(projId), site); store.set(LIST, projects); } catch(e) {} } closePreview(); projId = null; renderHome(); home.hidden = false; }
+function thumbOf(s, secs){ return `<div class="hthumb" aria-hidden="true" inert><div class="site" style="${themeVars(s.theme)}">${secs.map(x => renderSection(x, s)).join('')}</div></div>`; }
+function renderHome(){
+  projects.sort((a, b) => b.updated - a.updated);
+  const tpls = ['blank', ...Object.keys(TEMPLATES).filter(k => k !== 'blank')];
+  $('#homeTpl').innerHTML = tpls.map(k => { const t = TEMPLATES[k];
+    if(k === 'blank') return `<div class="hcard blankc" data-new="blank" tabindex="0" role="button"><span class="hthumb plus"><b>+</b></span><b>Blank site</b><small>Start from nothing and add sections</small></div>`;
+    const tmp = {uploads:[], theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:14})};
+    return `<div class="hcard" data-new="${k}" tabindex="0" role="button">${thumbOf(tmp, t.build().slice(0, 3))}<b>${esc(t.name)}</b><small>${esc(t.desc)}</small></div>`; }).join('');
+  $('#homeProj').innerHTML = projects.length ? projects.map(p => { const s = loadProj(p.id); const secs = s ? s.pages[0].sections.slice(0, 3) : [];
+    return `<div class="hcard proj" data-open="${p.id}" tabindex="0" role="button">${s ? thumbOf(s, secs) : '<span class="hthumb"></span>'}<b>${esc(p.name)}</b><small>${s ? s.pages.length + (s.pages.length > 1 ? ' pages' : ' page') + ' · ' : ''}Edited ${ago(p.updated)}</small>
+      <span class="hacts"><button class="btn2 sm" data-expp="${p.id}">Export</button><button class="btn2 sm" data-copyp="${p.id}">Duplicate</button><button class="btn2 sm danger" data-delp="${p.id}">Delete</button></span></div>`; }).join('')
+    : `<p class="sub">No projects yet. Pick a template above and it appears here, saved in this browser.</p>`;
+  $('#homeMedia').innerHTML = `<label class="drop hdrop" id="homeDrop" tabindex="0">Upload images<br><small>Drop files here or click. PNG, JPG, WebP or GIF. Every project can use them.</small></label>` +
+    media.map(u => `<figure class="hm"><span style="background-image:url('${u.src}')"></span><figcaption>${esc(u.label)}</figcaption><button class="hm-x" data-delm="${u.id}" aria-label="Delete ${esc(u.label)}">✕</button></figure>`).join('');
+  fitThumbs();
+}
+function fitThumbs(){ requestAnimationFrame(() => $$('.hthumb .site', home).forEach(x => x.style.transform = `scale(${x.parentNode.clientWidth / 1200})`)); }
+addEventListener('resize', () => { if(!home.hidden) fitThumbs(); });
+home.addEventListener('click', e => {
+  const n = e.target.closest('[data-new]'), cp = e.target.closest('[data-copyp]'), dp = e.target.closest('[data-delp]'), op = e.target.closest('[data-open]');
+  if(n) return newProject(n.dataset.new);
+  const ex = e.target.closest('[data-expp]'), dm = e.target.closest('[data-delm]');
+  if(e.target.closest('#homeDrop')) return $('#fileIn').click();
+  if(dm){ const m = media.find(x => x.id === dm.dataset.delm); confirmDlg(`Delete “${m.label}”?`, 'Projects that use this image will show an empty spot where it was.', 'Delete image', () => { media.splice(media.indexOf(m), 1); saveMedia(); renderHome(); }); return; }
+  if(ex){ const p = projects.find(x => x.id === ex.dataset.expp), s = loadProj(p.id); if(!s) return; const txt = JSON.stringify(siteForExport(s), null, 1);
+    openDlg(`<h2>Export “${esc(p.name)}”</h2><p class="sub">A site file holds every page, the theme and the images you uploaded. Open it later with “Import a site file”, here or on another computer.</p><div class="acts"><button class="btn2 pri" id="eDl">Download site file (.json)</button><button class="btn2" id="eCp">Copy site file</button><button class="btn2" id="eHtml">Open to export pages as HTML</button><button class="btn2" id="dNo">Close</button></div><p class="sub">If the download does nothing, this viewer blocks downloads: use Copy instead.</p>`);
+    $('#eDl').onclick = () => download((p.name || 'site').replace(/\W+/g, '-').toLowerCase() + '.json', txt, 'application/json'); $('#eCp').onclick = () => copy(txt, 'Site file'); $('#eHtml').onclick = () => { closeDlg(); openProject(p.id); $('#exportBtn').click(); }; $('#dNo').onclick = closeDlg; return; }
+  if(cp){ const s = loadProj(cp.dataset.copyp); if(!s) return; s.name += ' copy'; const id = uid('w'); projects.unshift({id, name:s.name, updated:Date.now()}); memOnly[id] = JSON.stringify(s); try { store.set(PK(id), s); store.set(LIST, projects); } catch(err) { toast('Browser storage is full or off.'); } renderHome(); return; }
+  if(dp){ const p = projects.find(x => x.id === dp.dataset.delp); confirmDlg(`Delete “${p.name}”?`, 'This removes the project from this browser. It cannot be undone; export a site file first if you might need it.', 'Delete project', () => { projects = projects.filter(x => x !== p); delete memOnly[p.id]; store.del(PK(p.id)); try { store.set(LIST, projects); } catch(err) {} renderHome(); }); return; }
+  if(op) openProject(op.dataset.open);
+});
+home.addEventListener('dragover', e => { const z = e.target.closest('#homeDrop'); if(z){ e.preventDefault(); z.classList.add('over'); } });
+home.addEventListener('dragleave', e => { const z = e.target.closest('#homeDrop'); if(z) z.classList.remove('over'); });
+home.addEventListener('drop', e => { const z = e.target.closest('#homeDrop'); if(z){ e.preventDefault(); readFiles(e.dataTransfer.files); } });
+home.addEventListener('keydown', e => { const c = e.target.closest('[data-open],[data-new],#homeDrop'); if(c && e.target === c && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); c.click(); } });
+$('#homeImport').onclick = () => { importAsNew = true; $('#jsonIn').click(); };
+$('#homeBtn').onclick = goHome;
+renderHome();
+window.addEventListener('load', () => { if(home.hidden) layout(); });
 }
