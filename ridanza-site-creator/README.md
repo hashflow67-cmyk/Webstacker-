@@ -48,6 +48,16 @@ Getting the page: browsers do not let one site read another, and the Claude view
 
 What does not come over: logins, checkouts, search, scripts, animations, and pages built entirely by JavaScript (use the bookmarklet for those). Photos keep pointing at the original site until you swap them. Import only sites you own or have permission to reuse.
 
+## Themes from reference images
+
+Three themes, each with a matching start template, were added from the user's mood images (style only, no brand names or logos):
+
+- **Neon dashboard:** near-black cards, neon green accent with a violet glow, monospaced numbers.
+- **Retro appliance:** warm off-white, orange controls, soft raised shadows, tight grotesk type.
+- **Studio panel:** light grey hardware panel, charcoal buttons with a pressed edge, wide technical display type.
+
+Themes can now carry their own font, corner radius, card shadow and button shadow. All sample text is now "your info" placeholders, and the pack's brand name was removed from templates, sections and the app-screen photos.
+
 ## How it is built
 
 | File | What it holds |

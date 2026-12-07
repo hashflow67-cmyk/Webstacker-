@@ -135,7 +135,7 @@ function renderDrawer(){
   const d = $('#drawer'); let h = '';
   if(tab === 'templates'){
     h = `<h3 class="pt">Templates</h3><p class="sub">A whole page to start from. Every part stays editable.</p><div class="lib">` +
-      Object.entries(TEMPLATES).map(([k, t]) => { const tmp = Object.assign(clone(site), {theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:14})}); const secs = t.build().slice(0, 3);
+      Object.entries(TEMPLATES).map(([k, t]) => { const tmp = Object.assign(clone(site), {theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : 14})}); const secs = t.build().slice(0, 3);
         return `<div class="libcard" data-tpl="${k}" style="cursor:default"><div class="th"><div class="site" style="${themeVars(tmp.theme)}">${secs.map(s => renderSection(s, tmp)).join('')}</div></div><div class="meta"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="acts" style="margin:8px 0 0"><button class="btn2 sm pri" data-usetpl="${k}">Use for this page</button><button class="btn2 sm" data-addtpl="${k}">Add its sections</button></div></div></div>`; }).join('') + `</div>`;
   }
   if(tab === 'sections'){
@@ -154,8 +154,8 @@ function renderDrawer(){
     h = `<h3 class="pt">Photos</h3><p class="sub">Drag a photo onto any picture to swap it, or onto empty space to add it.</p>
       <label class="drop" id="dropZone" tabindex="0">Upload your images<br><small>PNG, JPG, WebP or GIF. Kept in this browser.</small></label>
       ${allUploads().length ? `<p class="grp">Your uploads</p><div class="imgs">${allUploads().map(u => `<button class="im" data-lib="image" data-ref="up:${u.id}" style="background-image:url('${u.src}')" title="${esc(u.label)}"></button>`).join('')}</div>` : ''}
-      <p class="grp">Ridanza pack</p><div class="imgs">${Object.entries(A).map(([k, x]) => `<button class="im" data-lib="image" data-ref="asset:${k}" style="background-image:url('${IMG + x.f}.webp')" title="${esc(x.l)}"></button>`).join('')}</div>
-      <p class="sub" style="margin-top:12px">Pack photos and app screens belong to the Ridanza owner. Swap in your own before publishing.</p>`;
+      <p class="grp">Sample photos</p><div class="imgs">${Object.entries(A).map(([k, x]) => `<button class="im" data-lib="image" data-ref="asset:${k}" style="background-image:url('${IMG + x.f}.webp')" title="${esc(x.l)}"></button>`).join('')}</div>
+      <p class="sub" style="margin-top:12px">Sample photos are for trying layouts only. Swap in your own before publishing.</p>`;
   }
   if(tab === 'theme'){
     const t = site.theme;
@@ -450,7 +450,7 @@ function dropTarget(cx, cy){
 $('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; tab = b.dataset.tab; renderRail(); if(tab === 'edit') renderInsp(); else renderDrawer(); showPanel(); });
 $('#drawer').addEventListener('click', e => {
   const u = e.target.closest('[data-usetpl]'), ad = e.target.closest('[data-addtpl]'), th = e.target.closest('[data-theme]'), ls = e.target.closest('[data-ls]'), lm = e.target.closest('[data-lmove]');
-  if(u){ const k = u.dataset.usetpl; confirmDlg(`Use “${TEMPLATES[k].name}” for this page?`, 'This replaces the sections on this page and the site theme. You can undo it.', 'Use template', () => change(() => { const t = TEMPLATES[k]; page().sections = t.build(); site.theme = Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:site.theme.radius}); sel = null; })); }
+  if(u){ const k = u.dataset.usetpl; confirmDlg(`Use “${TEMPLATES[k].name}” for this page?`, 'This replaces the sections on this page and the site theme. You can undo it.', 'Use template', () => change(() => { const t = TEMPLATES[k]; page().sections = t.build(); site.theme = Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : site.theme.radius}); sel = null; })); }
   if(ad){ const t = TEMPLATES[ad.dataset.addtpl]; change(() => { page().sections.push(...t.build()); }); toast(`${t.name}: sections added at the end`); }
   const gm = e.target.closest('[data-gmode]'), gi = e.target.closest('[data-idea]');
   if(gm){ gen.mode = gm.dataset.gmode; gen.ideas = []; renderDrawer(); return; }
@@ -458,7 +458,7 @@ $('#drawer').addEventListener('click', e => {
   if(e.target.closest('#gApply')){ applyGen(gen.base, gen.harmony, gen.mode, gen.font); toast('Theme applied to the whole site'); return; }
   if(e.target.closest('#gRand')){ const x = randomIdea(); Object.assign(gen, {base:x.base, harmony:x.harmony, mode:x.mode, font:x.font}); applyGen(x.base, x.harmony, x.mode, x.font); return; }
   if(e.target.closest('#gMore')){ gen.ideas = []; renderDrawer(); return; }
-  if(th){ change(() => { const k = th.dataset.theme; site.theme = Object.assign(clone(THEMES[k]), {key:k, font:site.theme.font, radius:site.theme.radius}); }); }
+  if(th){ change(() => { const k = th.dataset.theme; site.theme = Object.assign(clone(THEMES[k]), {key:k, font:THEMES[k].font || site.theme.font, radius:THEMES[k].radius != null ? THEMES[k].radius : site.theme.radius}); }); }
   if(lm){ e.stopPropagation(); const [sid, dir] = lm.dataset.lmove.split(':'); sel = {sid}; act(+dir < 0 ? 'up' : 'down'); return; }
   if(ls){ select(ls.dataset.le ? {sid:ls.dataset.ls, eid:ls.dataset.le} : {sid:ls.dataset.ls}); frame.querySelector(`[data-${ls.dataset.le ? 'eid' : 'sid'}="${ls.dataset.le || ls.dataset.ls}"]`)?.scrollIntoView({block:'center', behavior:'smooth'}); }
   if(e.target.closest('#dropZone')) $('#fileIn').click();
@@ -597,7 +597,7 @@ $('#exportBtn').onclick = () => {
   $('#xJson').onclick = () => download((site.name || 'site').replace(/\W+/g, '-').toLowerCase() + '.json', JSON.stringify(siteForExport(site), null, 1), 'application/json');
   $('#xCopyJson').onclick = () => copy(JSON.stringify(siteForExport(site)), 'Site file');
   $('#xImport').onclick = () => $('#jsonIn').click();
-  $('#xReset').onclick = () => confirmDlg('Start over from the Ride app template?', 'Your current site is replaced. Undo still works until you reload.', 'Start over', () => change(() => { const keep = site.uploads; site = blankSite('ridanza'); site.uploads = keep; pageId = site.pages[0].id; sel = null; }));
+  $('#xReset').onclick = () => confirmDlg('Start over from the App launch template?', 'Your current site is replaced. Undo still works until you reload.', 'Start over', () => change(() => { const keep = site.uploads; site = blankSite('ridanza'); site.uploads = keep; pageId = site.pages[0].id; sel = null; }));
 };
 let importAsNew = false;
 $('#jsonIn').addEventListener('change', e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if(s.version !== 1 || !Array.isArray(s.pages)) throw 0; for(const p of s.pages) for(const sec of p.sections) if(!SECTIONS[sec.type]) throw 0; if(importAsNew || !projId){ importAsNew = false; const id = uid('w'); projects.unshift({id, name:s.name || 'Imported site', updated:Date.now()}); memOnly[id] = JSON.stringify(s); try { store.set(PK(id), s); store.set(LIST, projects); } catch(err) {} closeDlg(); openProject(id, s); toast('Site opened as a new project'); return; }
@@ -630,7 +630,7 @@ function renderHome(){
   const tpls = ['blank', ...Object.keys(TEMPLATES).filter(k => k !== 'blank')];
   $('#homeTpl').innerHTML = tpls.map(k => { const t = TEMPLATES[k];
     if(k === 'blank') return `<div class="hcard blankc" data-new="blank" tabindex="0" role="button"><span class="hthumb plus"><b>+</b></span><b>Blank site</b><small>Start from nothing and add sections</small></div>`;
-    const tmp = {uploads:[], theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:14})};
+    const tmp = {uploads:[], theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : 14})};
     return `<div class="hcard" data-new="${k}" tabindex="0" role="button">${thumbOf(tmp, t.build().slice(0, 3))}<b>${esc(t.name)}</b><small>${esc(t.desc)}</small></div>`; }).join('');
   $('#homeProj').innerHTML = projects.length ? projects.map(p => { const s = loadProj(p.id); const secs = s ? s.pages[0].sections.slice(0, 3) : [];
     return `<div class="hcard proj" data-open="${p.id}" tabindex="0" role="button">${s ? thumbOf(s, secs) : '<span class="hthumb"></span>'}<b>${esc(p.name)}</b><small>${s ? s.pages.length + (s.pages.length > 1 ? ' pages' : ' page') + ' · ' : ''}Edited ${ago(p.updated)}</small>
