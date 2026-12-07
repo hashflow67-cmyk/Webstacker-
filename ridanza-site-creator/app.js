@@ -57,7 +57,7 @@ function renderCanvas(){
   if(editing) return;
   applyTheme(frame); frame.style.width = (view === 'desktop' ? 1200 : 390) + 'px';
   frame.classList.toggle('mob', view === 'mobile');
-  frame.innerHTML = renderPage(site, page(), {slides}) || '';
+  frame.innerHTML = renderPage(site, page(), {slides, editor:true}) || '';
   if(!page().sections.length) frame.innerHTML = `<div style="padding:120px 40px;text-align:center;color:var(--muted)"><h2 class="h2">An empty page</h2><p>Drag a section from the right-hand panel, or pick a template.</p></div>`;
   layout();
 }
@@ -78,10 +78,15 @@ function rel(node){ const r = node.getBoundingClientRect(), w = fwrap.getBoundin
 function drawOv(){
   let h = '';
   if(hoverSid && (!sel || sel.sid !== hoverSid || sel.eid)){ const n = frame.querySelector(`[data-sid="${hoverSid}"]`); if(n){ const r = rel(n); h += `<div class="box hov" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`; } }
+  if(hoverPart && hoverSid && !(sel && sel.sid === hoverSid && sel.part === hoverPart)){ const n = partNode(hoverSid, hoverPart); if(n){ const r = rel(n); h += `<div class="box phov" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`; } }
   if(sel){
     const sn = frame.querySelector(`[data-sid="${sel.sid}"]`);
-    if(sn && !sel.eid){ const r = rel(sn), s = secById(sel.sid), d = SECTIONS[s.type]; const idx = page().sections.indexOf(s);
+    if(sn && !sel.eid && !sel.part){ const r = rel(sn), s = secById(sel.sid), d = SECTIONS[s.type]; const idx = page().sections.indexOf(s);
       h += `<div class="box sec" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(d.name)}</b>${isPhone() ? '<button data-act="props">Edit</button>' : ''}<button data-act="up" title="Move up" ${idx ? '' : 'disabled'}>↑</button><button data-act="down" title="Move down">↓</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`; }
+    if(sel.part && !sel.eid){ const pn = partNode(sel.sid, sel.part); if(pn){ const r = rel(pn), o = getPO(secById(sel.sid), sel.part);
+      h += `<div class="box part" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(partName(pn))}</b>${isPhone() ? '<button data-act="props">Edit</button>' : ''}<button data-act="parent" title="Select what holds this">Up a level</button><button data-act="hide" title="${o.hide ? 'Show' : 'Hide'}">${o.hide ? 'Show' : 'Hide'}</button><button data-act="reset" title="Back to the original size and place">Reset</button></div></div>`;
+      const pos = {n:[.5,0],s:[.5,1],w:[0,.5],e:[1,.5],nw:[0,0],ne:[1,0],sw:[0,1],se:[1,1]};
+      for(const k of Object.keys(pos)) h += `<i class="h${k.length === 2 ? ' hc' : ''}" data-hp="${k}" title="${k.length === 2 ? 'Scale' : 'Width or height'}" style="left:${r.x + r.w * pos[k][0]}px;top:${r.y + r.h * pos[k][1]}px;cursor:${k}-resize"></i>`; } }
     if(sel.eid){ const en = frame.querySelector(`[data-eid="${sel.eid}"]`); if(en){ const r = rel(en), el = elById(sel.sid, sel.eid);
       h += `<div class="box" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(ELEMENTS[el.kind].name)}</b>${isPhone() ? '<button data-act="props">Edit</button>' : ''}<button data-act="front" title="Bring forward">Up</button><button data-act="back" title="Send backward">Down</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`;
       if(view === 'desktop'){ const hs = TEXTY.includes(el.kind) ? ['w','e','nw','ne','sw','se'] : ['n','s','w','e','nw','ne','sw','se'];
@@ -306,6 +311,19 @@ function renderInsp(){
       <div class="acts"><button class="btn2 sm" id="dupPage">Duplicate page</button>${site.pages.length > 1 ? '<button class="btn2 sm danger" id="delPage">Delete page</button>' : ''}</div><hr>
       <p class="sub"><b>How it works.</b> A site is pages; a page is a stack of sections; any section can also hold free elements you place by hand. Templates fill a page with sections. On phones, sections reflow and free elements stack in reading order.</p>
       <p class="sub">Shortcuts: Delete removes, arrows nudge (Shift for 10px), Ctrl+D duplicates, Ctrl+Z undoes, Esc deselects.</p>`;
+  } else if(sel.part && !sel.eid){
+    const s = secById(sel.sid), d = SECTIONS[s.type], pn = partNode(sel.sid, sel.part), o = getPO(s, sel.part); const z0 = o.z || (pn && parseFloat(getComputedStyle(pn).zoom)) || 1;
+    const tf = pn && (pn.dataset.f ? pn : pn.querySelectorAll('[data-f]').length === 1 ? pn.querySelector('[data-f]') : null), im = pn && (pn.closest('[data-img]') || pn.querySelector('[data-img]'));
+    const C = {text:'', media:'', style:'', position:''};
+    if(tf){ const fp = 'props.' + tf.dataset.f; C.text = `<div class="f"><label for="ptx">Text</label><textarea id="ptx" data-path="${esc(fp)}" style="min-height:56px">${esc(getPath(s, fp) == null ? '' : getPath(s, fp))}</textarea></div><p class="sub">Or tap the text on the page again to type in place.</p>`; }
+    if(im) C.media = imgField('props.' + im.dataset.img, getPath(s, 'props.' + im.dataset.img) || '', 'Picture');
+    const num = (k, l, v, ph) => `<label class="f"><span>${l}</span><input type="number" data-pp="${k}" value="${v == null ? '' : v}" placeholder="${ph}"></label>`;
+    C.style = `<div class="f"><label for="pz">Scale: ${Math.round(z0 * 100)}%</label><input type="range" id="pz" min="0.2" max="3" step="0.01" data-pp="z" value="${z0}"></div>
+      <div class="row2">${num('w', 'Width (px)', o.w, pn ? Math.round(pn.offsetWidth) : '')}${num('h', 'Height (px)', o.h, pn ? Math.round(pn.offsetHeight) : '')}</div><p class="sub">Leave width or height empty to let it size itself. Corner handles scale it; side handles change width or height.</p>`;
+    C.position = `<div class="row2">${num('dx', 'Move right (px)', o.dx || 0, 0)}${num('dy', 'Move down (px)', o.dy || 0, 0)}</div><p class="sub">Drag the selected part on the page to move it. Arrow keys nudge it.</p>
+      <div class="acts"><button class="btn2 sm" data-act="hide">${o.hide ? 'Show it' : 'Hide it'}</button><button class="btn2 sm" data-act="reset">Reset size and place</button></div>`;
+    h = `<h3 class="pt">${esc(partName(pn))}</h3><p class="sub">Part of the ${esc(d.name)}. Changes here apply to the <b>${view === 'mobile' ? 'phone' : 'desktop'}</b> layout${view === 'mobile' ? '' : ' and carry to phones unless you change them there'}.</p>
+      <div class="acts"><button class="btn2 sm" data-act="parent">Up a level</button><button class="btn2 sm" data-act="section">Whole section</button></div>` + catsHTML(C);
   } else if(!sel.eid){
     const s = secById(sel.sid), d = SECTIONS[s.type];
     const C = {text:'', links:'', lists:'', media:'', style:'', motion:''};
@@ -378,6 +396,7 @@ const isPhone = () => matchMedia('(max-width:760px)').matches;
 let sheet = false;
 $('#sheetX').onclick = () => { sheet = false; showPanel(); };
 function act(kind){
+  if(sel && sel.part && !sel.eid) return partAct(kind);
   if(kind === 'props'){ tab = 'edit'; sheet = true; renderRail(); renderInsp(); return; }
   if(!sel) return; const secs = page().sections;
   if(sel.eid){
@@ -419,6 +438,33 @@ function visibleSection(){
   return best || page().sections[0].id;
 }
 
+/* ---------- parts: any piece inside a section can be selected, resized, scaled, moved or hidden ---------- */
+const pKey = () => view === 'mobile' ? 'partsM' : 'parts';
+function partOf(n, sn){ // the piece the pointer is on, or null for the section itself
+  if(!n || !sn) return null; if(n.closest('svg')) n = n.closest('svg');
+  if(n === sn || n.closest('.els,.secbg') || !sn.contains(n)) return null;
+  const ids = []; let c = n;
+  while(c && c !== sn){ const p = c.parentElement; let kids = [...p.children]; if(p === sn) kids = kids.filter(k => !k.matches('.secbg,style,.els')); ids.unshift(kids.indexOf(c) + 1); c = p; }
+  return ids.length > 1 ? ids.join('/') : null;
+}
+const partNode = (sid, path) => { try { return frame.querySelector(partSel(sid, path)); } catch(e) { return null; } };
+function partName(n){
+  if(!n) return 'Part'; const c = n.classList;
+  if(c.contains('ph')) return 'Phone'; if(c.contains('ph-scr')) return 'Phone screen'; if(n.tagName === 'svg') return 'Icon'; if(n.tagName === 'IMG' || n.dataset.img) return 'Picture';
+  if(n.matches('a.btn,.btn,button,.k-b')) return 'Button'; if(n.matches('h1,h2,h3,h4')) return 'Heading'; if(n.dataset.f || n.matches('p,small,span,b,em,label')) return 'Text';
+  if(n.matches('li,article,[class*=card],[class*=-c],.kt,.tile')) return 'Card'; return 'Box';
+}
+const getPO = (sec, path, make) => { const k = pKey(); if(make){ sec[k] = sec[k] || {}; sec[k][path] = sec[k][path] || {}; } return (sec[k] || {})[path] || {}; };
+function cleanPO(sec, path){ const k = pKey(), o = sec[k] && sec[k][path]; if(o && !Object.keys(o).some(x => o[x] != null && o[x] !== false && o[x] !== 0 && !(x === 'z' && o[x] === 1))){ delete sec[k][path]; if(!Object.keys(sec[k]).length) delete sec[k]; } }
+function partAct(kind){
+  const s = secById(sel.sid), path = sel.part;
+  if(kind === 'del' || kind === 'hide') change(() => { const o = getPO(s, path, true); o.hide = !o.hide; cleanPO(s, path); });
+  if(kind === 'reset') change(() => { const k = pKey(); if(s[k]){ delete s[k][path]; if(!Object.keys(s[k]).length) delete s[k]; } });
+  if(kind === 'parent'){ const segs = path.split('/'); segs.pop(); select(segs.length > 1 ? {sid:s.id, part:segs.join('/')} : {sid:s.id}); }
+  if(kind === 'section') select({sid:s.id});
+  if(kind === 'props'){ tab = 'edit'; sheet = true; renderRail(); renderInsp(); showPanel(); }
+}
+
 /* ---------- pointer: select, move, resize on the canvas ---------- */
 let drag = null;
 frame.addEventListener('click', e => { if(!e.target.closest('[contenteditable]')) e.preventDefault(); });
@@ -432,20 +478,39 @@ frame.addEventListener('pointerdown', e => {
   if(en){ const eid = en.dataset.eid; if(!sel || sel.eid !== eid) select({sid, eid});
     if(view !== 'desktop') return; const el = elById(sid, eid);
     drag = {mode:'move', sid, eid, sx:e.clientX, sy:e.clientY, ox:el.x, oy:el.y, before:JSON.stringify(site), moved:false, node:en}; frame.setPointerCapture(e.pointerId); e.preventDefault(); return; }
-  const im = e.target.closest('[data-img]');
-  if(!sel || sel.sid !== sid || sel.eid) select({sid});
+  const im = e.target.closest('[data-img]'), pp = partOf(e.target, sn);
+  if(pp && sel && sel.sid === sid && sel.part && !sel.eid){ const cur = partNode(sid, sel.part);
+    if(cur && cur.contains(e.target)){ const o = getPO(secById(sid), sel.part); drag = {mode:'pmove', sid, part:sel.part, deeper:pp, sx:e.clientX, sy:e.clientY, o:{dx:o.dx || 0, dy:o.dy || 0}, before:JSON.stringify(site), moved:false, node:cur}; frame.setPointerCapture(e.pointerId); if(e.pointerType === 'mouse') e.preventDefault(); return; } }
+  if(pp){ if(!sel || sel.sid !== sid || sel.part !== pp) select({sid, part:pp}); }
+  else if(!sel || sel.sid !== sid || sel.eid || sel.part) select({sid});
   if(im){ focusField = 'props.' + im.dataset.img; renderInsp(); }
   else { const tf = e.target.closest('[data-f]'); if(tf){ focusField = 'props.' + tf.dataset.f; renderInsp(); } }
 });
 ov.addEventListener('pointerdown', e => {
+  const hp = e.target.closest('[data-hp]');
+  if(hp && sel && sel.part){ const node = partNode(sel.sid, sel.part); if(!node) return; const s = secById(sel.sid), o = getPO(s, sel.part), r = node.getBoundingClientRect(), cs = getComputedStyle(node);
+    const cw = parseFloat(cs.width) || node.offsetWidth || 1, ch = parseFloat(cs.height) || node.offsetHeight || 1;
+    drag = {mode:'presize', dir:hp.dataset.hp, sid:sel.sid, part:sel.part, sx:e.clientX, sy:e.clientY, o:{w:cw, h:ch, z:o.z || parseFloat(cs.zoom) || 1, kx:r.width / scale / cw || 1, ky:r.height / scale / ch || 1, sw:r.width, sh:r.height, inl:cs.display === 'inline'}, before:JSON.stringify(site), moved:false, node};
+    ov.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); return; }
   const hd = e.target.closest('[data-h]'); if(!hd || !sel || !sel.eid) return;
   const el = elById(sel.sid, sel.eid), node = frame.querySelector(`[data-eid="${sel.eid}"]`);
   drag = {mode:'resize', dir:hd.dataset.h, sid:sel.sid, eid:sel.eid, sx:e.clientX, sy:e.clientY, o:{x:el.x, y:el.y, w:el.w, h:el.h || node.offsetHeight * 1200 / frame.offsetWidth, fs:el.props.fs}, before:JSON.stringify(site), node};
   ov.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
 });
 ov.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if(b) act(b.dataset.act); });
+function partMove(e){
+  const d = drag, s = secById(d.sid); const dxs = e.clientX - d.sx, dys = e.clientY - d.sy; if(Math.abs(dxs) + Math.abs(dys) > 4) d.moved = true; if(!d.moved) return;
+  const o = getPO(s, d.part, true);
+  if(d.mode === 'pmove'){ const k = d.node.getBoundingClientRect().width / scale / (d.node.offsetWidth || 1) || 1; o.dx = Math.round(d.o.dx + dxs / scale / k); o.dy = Math.round(d.o.dy + dys / scale / k); d.node.style.translate = `${o.dx}px ${o.dy}px`; }
+  else { const D = d.dir, O = d.o;
+    if(D.length === 2){ const f = Math.max(.1, Math.max((O.sw + (D.includes('e') ? dxs : -dxs)) / O.sw, (O.sh + (D.includes('s') ? dys : -dys)) / O.sh)); o.z = Math.round(O.z * f * 100) / 100; d.node.style.zoom = o.z; }
+    else { if(O.inl) o.ib = true; if(D === 'e' || D === 'w') o.w = Math.max(10, Math.round(O.w + (D === 'e' ? dxs : -dxs) / scale / O.kx)); if(D === 's' || D === 'n') o.h = Math.max(6, Math.round(O.h + (D === 's' ? dys : -dys) / scale / O.ky));
+      if(o.ib) d.node.style.display = 'inline-block'; if(o.w != null) d.node.style.setProperty('width', o.w + 'px', 'important'), d.node.style.setProperty('max-width', 'none', 'important'), d.node.style.setProperty('flex', 'none', 'important'); if(o.h != null) d.node.style.setProperty('height', o.h + 'px', 'important'), d.node.style.setProperty('min-height', '0', 'important'); } }
+  drawOv();
+}
 function onMove(e){
   if(!drag) return;
+  if(drag.mode === 'pmove' || drag.mode === 'presize') return partMove(e);
   const unit = (view === 'desktop' ? 1 : 1200 / 390) / scale;
   const dx = (e.clientX - drag.sx) * unit, dy = (e.clientY - drag.sy) * unit;
   const el = elById(drag.sid, drag.eid); const s = secById(drag.sid); if(!el) return;
@@ -482,20 +547,25 @@ function onMove(e){
 }
 function onUp(){
   if(!drag) return; const d = drag; drag = null; guides = [];
+  if(d.mode === 'pmove' || d.mode === 'presize'){
+    if(d.moved){ undoS.push(d.before); redoS.length = 0; updUndo(); cleanPO(secById(d.sid), d.part); save(); renderCanvas(); renderInsp(); }
+    else if(d.mode === 'pmove' && d.deeper && d.deeper !== d.part && d.deeper.startsWith(d.part + '/')) select({sid:d.sid, part:d.deeper});
+    return; }
   if(d.moved){ undoS.push(d.before); redoS.length = 0; updUndo(); save(); renderInsp(); }
   layout();
 }
 frame.addEventListener('pointermove', onMove); ov.addEventListener('pointermove', onMove);
 frame.addEventListener('pointerup', onUp); ov.addEventListener('pointerup', onUp);
 frame.addEventListener('pointercancel', onUp); ov.addEventListener('pointercancel', onUp);
-frame.addEventListener('pointerover', e => { const s = e.target.closest('.sec'); const id = s ? s.dataset.sid : null; if(id !== hoverSid){ hoverSid = id; if(!drag) drawOv(); } });
-frame.addEventListener('pointerleave', () => { hoverSid = null; if(!drag) drawOv(); });
+let hoverPart = null;
+frame.addEventListener('pointerover', e => { const s = e.target.closest('.sec'); const id = s ? s.dataset.sid : null; const hp = s && e.pointerType === 'mouse' ? partOf(e.target, s) : null; if(id !== hoverSid || hp !== hoverPart){ hoverSid = id; hoverPart = hp; if(!drag) drawOv(); } });
+frame.addEventListener('pointerleave', () => { hoverSid = null; hoverPart = null; if(!drag) drawOv(); });
 stage.addEventListener('pointerdown', e => { if(e.target === stage || e.target === fwrap) select(null); });
 
 /* inline text editing (double-click) */
-frame.addEventListener('dblclick', e => startEdit(e.target.closest('[data-f],[data-ef]')));
+frame.addEventListener('dblclick', e => { const t = (document.elementFromPoint(e.clientX, e.clientY) || e.target); startEdit(t.closest && t.closest('#frame [data-f], #frame [data-ef]')); });
 let tapT = null;
-frame.addEventListener('pointerdown', e => { if(e.pointerType !== 'mouse'){ const t = e.target.closest('[data-f],[data-ef]'); const sn = t && t.closest('.sec'), en = t && t.closest('.el'); tapT = t && sel && sel.sid === sn.dataset.sid && (sel.eid || null) === (en ? en.dataset.eid : null) && !editing ? {t, x:e.clientX, y:e.clientY} : null; } }, true);
+frame.addEventListener('pointerdown', e => { if(e.pointerType !== 'mouse'){ const t = e.target.closest('[data-f],[data-ef]'); const sn = t && t.closest('.sec'), en = t && t.closest('.el'); const pn = t && sel && sel.part ? partNode(sel.sid, sel.part) : null; tapT = t && sel && sel.sid === sn.dataset.sid && (sel.eid || null) === (en ? en.dataset.eid : null) && !editing && (en || (pn && (pn === t || t.contains(pn)))) ? {t, x:e.clientX, y:e.clientY} : null; } }, true);
 frame.addEventListener('pointerup', e => { if(tapT && e.pointerType !== 'mouse' && Math.hypot(e.clientX - tapT.x, e.clientY - tapT.y) < 8 && !(drag && drag.moved)){ const t = tapT.t; tapT = null; setTimeout(() => startEdit(t), 0); } else tapT = null; }, true);
 function startEdit(t){
   if(!t || editing) return;
@@ -619,6 +689,7 @@ insp.addEventListener('input', e => {
   if(t.id === 'pTitle'){ page().title = t.value || 'Untitled'; renderTop(); save(); return; }
   if(t.id === 'pSlug'){ page().slug = t.value.replace(/[^\w-]/g, '-').toLowerCase() || 'page'; save(); return; }
   if(t.id === 'sAnchor'){ secById(sel.sid).anchor = t.value.replace(/[^\w-]/g, '-'); save(); renderCanvas(); return; }
+  if(t.dataset.pp && sel && sel.part){ const s = secById(sel.sid), o = getPO(s, sel.part, true), k = t.dataset.pp, v = parseFloat(t.value); if(t.value === '' || isNaN(v)) delete o[k]; else o[k] = v; if(k === 'w'){ const pn = partNode(sel.sid, sel.part); if(pn && getComputedStyle(pn).display === 'inline') o.ib = true; } cleanPO(s, sel.part); save(); renderCanvas(); if(k === 'z'){ const lb = t.previousElementSibling; if(lb) lb.textContent = 'Scale: ' + Math.round((v || 1) * 100) + '%'; } return; }
   if(t.dataset.colorc && tg){ setPath(tg, t.dataset.colorc, t.value); save(); renderCanvas(); return; }
   if(!t.dataset.path || !tg) return;
   let v = t.dataset.bool != null ? t.checked : t.value; if(t.dataset.num != null){ v = parseFloat(v); if(isNaN(v)) return; }
@@ -702,6 +773,7 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); act('del'); }
   if(mod && e.key.toLowerCase() === 'd'){ e.preventDefault(); act('dup'); }
   if(sel.eid && e.key.startsWith('Arrow')){ e.preventDefault(); const el = elById(sel.sid, sel.eid), n = e.shiftKey ? 10 : 1; const dx = e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, dy = e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0; change(() => { el.x += dx; el.y += dy; }, {canvasOnly:true}); }
+  if(sel.part && e.key.startsWith('Arrow')){ e.preventDefault(); const s = secById(sel.sid), n = e.shiftKey ? 10 : 1; change(() => { const o = getPO(s, sel.part, true); o.dx = (o.dx || 0) + (e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0); o.dy = (o.dy || 0) + (e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0); cleanPO(s, sel.part); }); }
   if(sel.eid && e.key === ']') act('front'); if(sel.eid && e.key === '[') act('back');
 });
 

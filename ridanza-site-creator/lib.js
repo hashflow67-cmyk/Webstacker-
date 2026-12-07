@@ -459,12 +459,31 @@ function renderElement(el, site){
   return `<div class="el el-${el.kind}" data-eid="${el.id}" style="${st}"><div class="el-in"${an}>${inner}</div></div>`;
 }
 
+/* parts: any piece inside a section can be resized, scaled, moved or hidden; desktop in sec.parts, phone in sec.partsM */
+const partSel = (sid, path) => `.sec[data-sid="${sid}"]` + String(path).split('/').map((k, i) => i ? `>:nth-child(${+k})` : `>:nth-child(${+k} of :not(.secbg,style,.els))`).join('');
+function partRule(o, editor){
+  let r = '';
+  if(o.ib) r += 'display:inline-block;';
+  if(o.w != null) r += `width:${+o.w}px!important;max-width:none!important;flex:none!important;`;
+  if(o.h != null) r += `height:${+o.h}px!important;min-height:0!important;`;
+  if(o.z != null && +o.z !== 1) r += `zoom:${+o.z};`;
+  if(o.dx || o.dy) r += `translate:${+o.dx || 0}px ${+o.dy || 0}px;position:relative;z-index:2;`;
+  if(o.hide) r += editor ? 'opacity:.25!important;outline:1px dashed currentColor;' : 'display:none!important;';
+  return r;
+}
+function partsCSS(sec, editor){
+  let c = '', m = '';
+  for(const [p, o] of Object.entries(sec.parts || {})){ const r = partRule(o, editor); if(r) c += `${partSel(sec.id, p)}{${r}}`; if(o.w != null) m += `${partSel(sec.id, p)}{max-width:100%!important}`; }
+  for(const [p, o] of Object.entries(sec.partsM || {})){ const r = partRule(o, editor); if(r) m += `${partSel(sec.id, p)}{${r}}`; }
+  if(m) c += `@container (max-width:700px){${m}}`;
+  return c ? `<style>${c}</style>` : '';
+}
 function renderSection(sec, site, ctx={}){
   const def = SECTIONS[sec.type]; if(!def) return '';
   const els = (sec.elements||[]).slice().sort((x,y)=>x.y-y.y);
   const anim = sec.anim && sec.anim!=='none' ? ` data-sa="${sec.anim}"` : '';
   const bg = sec.bgImg ? `<div class="secbg"><img src="${esc(src(sec.bgImg,site))}" alt="" data-par="${+(sec.bgPar==null?.2:sec.bgPar)}"><i style="opacity:${+(sec.bgDim==null?.4:sec.bgDim)}"></i></div>` : '';
-  return `<section class="sec s-${sec.type}${bg?' hasbg':''}" id="${esc(sec.anchor||sec.id)}" data-sid="${sec.id}"${anim}>${bg}${def.render(sec.props, site, ctx)}${els.length?`<div class="els">${els.map(e=>renderElement(e,site)).join('')}</div>`:''}</section>`;
+  return `<section class="sec s-${sec.type}${bg?' hasbg':''}" id="${esc(sec.anchor||sec.id)}" data-sid="${sec.id}"${anim}>${bg}${def.render(sec.props, site, ctx)}${els.length?`<div class="els">${els.map(e=>renderElement(e,site)).join('')}</div>`:''}${partsCSS(sec, ctx.editor)}</section>`;
 }
 function renderPage(site, page, ctx={}){
   return page.sections.map(s => renderSection(s, site, Object.assign({}, ctx, {slide:(ctx.slides||{})[s.id]}))).join('');
