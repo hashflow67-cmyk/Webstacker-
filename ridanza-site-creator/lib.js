@@ -815,7 +815,12 @@ blockquote footer{display:flex;gap:12px;align-items:center;margin-top:22px}block
 .sc-tog i{position:absolute;top:9px;right:9px;width:26px;height:15px;border-radius:9px;background:var(--tile)}.sc-tog i::after{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--muted)}.sc-tog .on i{background:#fff}.sc-tog .on i::after{left:13px;background:#8b3dff}
 .sc-pbar{height:6px;background:rgba(0,0,0,.15);border-radius:6px;margin-top:10px}.sc-pbar i{display:block;width:34%;height:100%;border-radius:6px;background:currentColor}
 .sc-days{display:flex;gap:5px}.sc-days span{flex:1;display:grid;justify-items:center;background:var(--surface);border-radius:99px;padding:10px 0;font-size:10px}.sc-days b{font:400 15px var(--fb)}.sc-days .on{background:var(--accent);color:var(--accentText)}
-@container (max-width:700px){.as{grid-template-columns:minmax(0,1fr)}.as.rev .as-copy{order:0}.as-phones{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 4px 30px;margin-inline:-4px}.as-phones .ph{scroll-snap-align:center}.as-phones.n1{justify-content:center}.as-phones.n2 .ph:nth-child(2){margin-top:0}}
+@container (max-width:700px){.as{grid-template-columns:minmax(0,1fr)}.as.rev .as-copy{order:0}.as-phones{justify-content:center;gap:12px;padding:10px 0 30px}.as-phones .ph{width:270px}.as-phones.n2 .ph:nth-child(2){margin-top:0}.as-phones.n2 .ph{zoom:.82}}
+@container (max-width:560px){.as-phones.n2 .ph{zoom:.7}}
+@container (max-width:480px){.as-phones.n2 .ph{zoom:.62}}
+@container (max-width:420px){.as-phones.n2 .ph{zoom:.58}.as-phones.n2{gap:10px}}
+@container (max-width:370px){.as-phones.n2 .ph{zoom:.53}.as-phones.n2{gap:8px}}
+@container (max-width:340px){.as-phones .ph{zoom:.9}.as-phones.n2 .ph{zoom:.48}}
 /* ---- component showcase ---- */
 .kit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .kt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;box-shadow:var(--cardSh,none)}.kt.wide{grid-column:span 2}
