@@ -10,7 +10,7 @@ A no-code, no-AI, drag-and-drop website builder whose building blocks come from 
   reopen, export, duplicate or delete your projects; import a site file; upload images that every project can use.
   Projects and media are saved in this browser.
 
-- **Start from a template**: Ride app launch (the full Ridanza page), Product page, Riding club, Vlog, Online shop, Link in bio, Video channel, Blank page.
+- **Start from a template**: Ride app launch, Product page, Riding club, Vlog, Online shop, Link in bio, Video channel, Blank page, plus the design templates listed under "Templates from design references".
   "Use for this page" replaces the page; "Add its sections" appends them.
 - **Drag sections** (28 of them, including shop, video and social blocks) from the Sections drawer to a blue drop line between sections, or click to add below the selection.
 - **Drag elements** (heading, paragraph, button, status chip, image, phone mockup, depth photo, shape, icon, line)
@@ -57,6 +57,26 @@ Three themes, each with a matching start template, were added from the user's mo
 - **Studio panel:** light grey hardware panel, charcoal buttons with a pressed edge, wide technical display type.
 
 Themes can now carry their own font, corner radius, card shadow and button shadow. All sample text is now "your info" placeholders, and the pack's brand name was removed from templates, sections and the app-screen photos.
+
+## Templates from design references
+
+Twelve templates were built from the user's 16 reference designs (layout and style only: generic names, placeholder text, no logos, brand names or people photos). Each works on desktop and phone, and every text, colour, theme and font can be changed.
+
+| Template | Built on |
+|---|---|
+| Pixel agent, Pixel agency | Statement hero with pixel or scan effects, partner strip |
+| Trading bento | 4-column bento hero (photo, wave, about, chart cards) |
+| AI product | Statement hero with notched picture and stats pill |
+| Bento benefits | Bento grid with charts, chat, avatars and app icons |
+| Project dashboard | Progress, meetings, roadmap and efficiency widgets |
+| Sales app, Chat app, Voice app, Weather app, Smart home | App showcase with phone screens |
+| UI kit | Component showcase (buttons, inputs, toast, card, calendar) |
+
+New sections: **Statement hero** (split, trio or pixel layouts), **Bento grid** (3 or 4 columns, sizes small/tall/wide/big, 15 built-in visuals), **App showcase** (8 phone screen types), **UI kit**.
+
+Colour palette themes from the last three images: **Cream** (#e8d8c9, #4b607f, #f3701e), **Crimson** (#ad0013, #a67d43, #121312) and **Berry** (#8A509E, #FA99C5, #0A2670). New styled themes: Mono, Agency, Lime dark, Silver, Sage, Lime light, Violet, Afterglow, Sunrise, Smart home, Coral. New fonts: Pixel, Pixel sans, Wide.
+
+Phone menu styles (Nav section, "Menu on phones"): **menu** (dropdown), **drawer** (side panel), **tabs** (icon tab row), **hidden**.
 
 ## Free asset libraries
 
