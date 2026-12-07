@@ -1,0 +1,512 @@
+/* Ridanza Site Creator: shared library.
+   Everything the editor, the preview and the exported site have in common:
+   assets, themes, the section and element catalogue, their renderers, the site CSS
+   and the scroll runtime. A site is one plain JSON document (see blankSite()). */
+'use strict';
+
+const IMG = 'img/';
+const A = { // built-in assets from the Ridanza pack (labels from its template.json)
+  heroSky:{f:'eede47929efd8196',l:'Hero layer: sky',w:1353,h:2400},
+  heroGlow:{f:'285119eea0207cea',l:'Hero layer: sun glow',w:1353,h:2400},
+  heroFar:{f:'dd03f1a6f7d0a684',l:'Hero layer: far',w:1353,h:2400},
+  heroNear:{f:'29c22d6c27982e90',l:'Hero layer: rider cut-out',w:1353,h:2400},
+  heroFore:{f:'cd333486eefa999d',l:'Hero layer: foreground',w:1353,h:2400},
+  heroPhoto:{f:'1a3df5b9ab4fad12',l:'Rider at sunset',w:1500,h:2660},
+  forest:{f:'93ff3de24e88a06c',l:'Forest road',w:1100,h:1650},
+  group:{f:'586ef3d16e6e1acc',l:'Group ride',w:1100,h:1951},
+  scrMap3d:{f:'d6df13f31d612a3e',l:'App screen: ride map',w:1000,h:1500},
+  rider:{f:'701905542d5e5d9d',l:'Rider photo',w:1100,h:1951},
+  wordmark:{f:'4dc330f0b3bbe5e6',l:'Wordmark',w:912,h:164},
+  scrLogin:{f:'7194c597bcbe459c',l:'App screen: login',w:600,h:1300},
+  scrProfile:{f:'990ca6625fcb5ec5',l:'App screen: profile',w:600,h:1300},
+  scrMap:{f:'c9213c52e63cc018',l:'App screen: group map',w:600,h:1300},
+  scrRoll:{f:'9e2575b99905a298',l:'App screen: roll call',w:600,h:1300},
+  scrLive:{f:'c03d7b1a1b0f6b2f',l:'App screen: live ride (landscape)',w:1300,h:600},
+  topoMono:{f:'1c28177075e3006c',l:'Topographic (mono)',w:1200,h:2142},
+  topoBlue:{f:'2bdcd4d8604946f0',l:'Topographic glow (blue)',w:1500,h:845},
+  s1:{f:'d75f4c34b650ab64',l:'Scene: ride together',w:1500,h:844},
+  s1c:{f:'082343d58423e901',l:'Cut-out: ride together',w:1500,h:844},
+  s2:{f:'18652d64d01f7d09',l:'Scene: roll call',w:1500,h:2660},
+  s2c:{f:'44c738bfc4e91b83',l:'Cut-out: roll call',w:1500,h:2660},
+  s3:{f:'5297681707804891',l:'Scene: riding solo',w:1052,h:823},
+  s3c:{f:'2c072086eb9b03c9',l:'Cut-out: riding solo',w:1052,h:823},
+  s4:{f:'d696fb520b10346e',l:'Scene: offline maps',w:1500,h:2250},
+  s4c:{f:'854b1fe058b74248',l:'Cut-out: offline maps',w:1500,h:2250},
+  s5:{f:'bfa6737ffe88727e',l:'Scene: arrive together',w:1500,h:2682},
+  s5c:{f:'742d91fc48cf9014',l:'Cut-out: arrive together',w:1500,h:2682},
+  phones:{f:'9a3f9ad4e26c6eca',l:'Card: app on two phones',w:1280,h:800},
+  topoCard:{f:'c8942a3fea42e683',l:'Card: topographic map',w:1280,h:800},
+  rideCard:{f:'6292fbc180077978',l:'Card: ride together',w:1280,h:800},
+  texture:{f:'2da0ee1be92cb04b',l:'Texture: topographic',w:1000,h:1785},
+};
+const a = k => 'asset:' + k;           // stored reference to a built-in asset
+function src(ref, site){                 // resolve a stored image reference to a URL
+  if(!ref) return '';
+  if(ref.startsWith('asset:')){ const x = A[ref.slice(6)]; return x ? IMG + x.f + '.webp' : ''; }
+  if(ref.startsWith('up:')){ const u = (site && site.uploads || []).find(u => u.id === ref.slice(3)); return u ? u.src : ''; }
+  return ref;
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeHref = h => { h = String(h||'').trim(); return /^(https?:|mailto:|tel:|#|\/|\.\/|[\w-]+\.html)/i.test(h) ? h : (h ? '#' : '#'); };
+const uid = (p='x') => p + Math.random().toString(36).slice(2, 9);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+const ICONS = {
+  alert:'<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>',
+  sos:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
+  map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.5c2.3.2 3.9 1.8 4.5 4.5"/>',
+  signal:'<path d="M3 20h2M8 20v-5M12 20v-9M16 20V8M20 20V4"/>',
+  battery:'<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3M6 10v4"/>',
+  bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  check:'<path d="m4 12 5 5L20 6"/>',
+  arrow:'<path d="M5 12h13m-5-6 6 6-6 6"/>',
+  lock:'<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
+  phone:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>',
+  play:'<path d="M7 4.5 17.5 12 7 19.5z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10Z"/>',
+  cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.5h10.6l2-8H6.8"/>',
+};
+const icon = (n, s=22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.star}</svg>`;
+
+const FONTS = {
+  ridanza:{label:'Anton + Inter', d:"'Anton', Impact, sans-serif", b:"'Inter', system-ui, sans-serif", upper:true},
+  archivo:{label:'Archivo Black + Archivo', d:"'Archivo Black', 'Arial Black', sans-serif", b:"'Archivo', system-ui, sans-serif", upper:false, g:'Archivo+Black&family=Archivo:wght@400;700'},
+  grotesk:{label:'Space Grotesk', d:"'Space Grotesk', system-ui, sans-serif", b:"'Space Grotesk', system-ui, sans-serif", upper:false, g:'Space+Grotesk:wght@400;700'},
+  editorial:{label:'Fraunces + Inter', d:"'Fraunces', Georgia, serif", b:"'Inter', system-ui, sans-serif", upper:false, g:'Fraunces:opsz,wght@9..144,700'},
+};
+const THEMES = {
+  night:{name:'Ridanza night', bg:'#0c0d0f', surface:'#141619', tile:'#1c1e22', text:'#f2f3ee', muted:'#a9ada4', accent:'#a6d83a', accentText:'#10140a', line:'#2a2d33'},
+  ember:{name:'Ember', bg:'#140d0a', surface:'#1e1410', tile:'#291c16', text:'#f7eee7', muted:'#b9a597', accent:'#ff7a2f', accentText:'#1a0b03', line:'#3a2a22'},
+  glacier:{name:'Glacier', bg:'#eef3f6', surface:'#ffffff', tile:'#e2eaef', text:'#0f1b24', muted:'#52626d', accent:'#1f6feb', accentText:'#ffffff', line:'#cdd8df'},
+  paper:{name:'Paper and red', bg:'#ffffff', surface:'#f4f4f2', tile:'#ececea', text:'#111111', muted:'#5b5b58', accent:'#e0352b', accentText:'#ffffff', line:'#dadad6'},
+};
+const themeVars = t => `--bg:${t.bg};--surface:${t.surface};--tile:${t.tile};--text:${t.text};--muted:${t.muted};--accent:${t.accent};--accentText:${t.accentText};--line:${t.line};--r:${t.radius==null?14:t.radius}px;--fd:${(FONTS[t.font]||FONTS.ridanza).d};--fb:${(FONTS[t.font]||FONTS.ridanza).b};--up:${(FONTS[t.font]||FONTS.ridanza).upper?'uppercase':'none'}`;
+
+/* ---------- Sections (from the Ridanza page, rebuilt as editable blocks) ----------
+   fields: k key, l label, t type (text|area|img|list|select|bool|num), of: sub fields for lists */
+const T = (k,l,t='text',x={}) => Object.assign({k,l,t},x);
+const L = (k,l,of,x={}) => Object.assign({k,l,t:'list',of},x);
+const ed = (path) => `data-f="${path}"`;   // marks inline-editable text in the editor
+const img = (sec, k) => `data-img="${k}"`;
+
+const SECTIONS = {
+  nav:{name:'Navigation bar', group:'Basics', desc:'Floating pill with logo, links and a button',
+    props:{logo:'RIDANZA', links:[{label:'App tour',href:'#app'},{label:'Features',href:'#features'},{label:'Safety',href:'#safety'},{label:'FAQ',href:'#faq'}], cta:'Join early access', ctaHref:'#join'},
+    fields:[T('logo','Logo text'), L('links','Links',[T('label','Label'),T('href','Link')]), T('cta','Button'), T('ctaHref','Button link')],
+    render:(p)=>`<nav class="nv"><b class="nv-logo" ${ed('logo')}>${esc(p.logo)}</b><span class="nv-links">${p.links.map((l,i)=>`<a href="${esc(safeHref(l.href))}" ${ed('links.'+i+'.label')}>${esc(l.label)}</a>`).join('')}</span><a class="btn sm" href="${esc(safeHref(p.ctaHref))}" ${ed('cta')}>${esc(p.cta)}</a><i class="nv-bar" data-progress></i></nav>`},
+
+  heroSplit:{name:'Hero with depth cover', group:'Heroes', desc:'Big two-line title, buttons, and a photo whose word sits behind the rider',
+    props:{eyebrow:'The group-ride app · Early access', line1:'Ride together.', line2:'Arrive together.', lede:'One live map for the whole group, from meeting spot to last mile. Roll call in one tap, spoken turn-by-turn, offline maps, and SOS with crash detection.', cta1:'Join early access', cta1Href:'#join', cta2:'See how it works', cta2Href:'#app', bg:a('topoCard'), plate:a('heroSky'), word:'Ridanza', cut:a('heroNear'), chip:'Roll call · 4 of 4 present', mini:a('scrLive')},
+    fields:[T('eyebrow','Eyebrow'),T('line1','Title line 1'),T('line2','Title line 2 (accent)'),T('lede','Intro','area'),T('cta1','Button 1'),T('cta1Href','Button 1 link'),T('cta2','Button 2'),T('cta2Href','Button 2 link'),T('plate','Cover photo','img'),T('word','Word behind subject'),T('cut','Subject cut-out (PNG/WebP with transparency)','img'),T('chip','Status chip'),T('mini','Small phone screen','img'),T('bg','Background','img')],
+    render:(p,s)=>`<div class="hs-bg" style="background-image:url('${esc(src(p.bg,s))}')" ${img(0,'bg')}></div><div class="wrap hs">
+      <div class="hs-copy"><p class="eyebrow" data-a="rise" ${ed('eyebrow')}>${esc(p.eyebrow)}</p>
+      <h1 class="display"><span data-a="rise" ${ed('line1')}>${esc(p.line1)}</span><span class="acc" data-a="rise" style="--d:.1s" ${ed('line2')}>${esc(p.line2)}</span></h1>
+      <p class="lede" data-a="rise" style="--d:.2s" ${ed('lede')}>${esc(p.lede)}</p>
+      <p class="ctas" data-a="rise" style="--d:.3s"><a class="btn" href="${esc(safeHref(p.cta1Href))}"><span ${ed('cta1')}>${esc(p.cta1)}</span>${icon('arrow',18)}</a><a class="btn ghost" href="${esc(safeHref(p.cta2Href))}" ${ed('cta2')}>${esc(p.cta2)}</a></p></div>
+      <figure class="cover" data-a="zoom" style="--d:.15s"><img src="${esc(src(p.plate,s))}" alt="" ${img(0,'plate')}><span class="cover-word" data-par=".08" ${ed('word')}>${esc(p.word)}</span><img class="cut" src="${esc(src(p.cut,s))}" alt="" ${img(0,'cut')}><span class="shade"></span><figcaption class="chip"><i class="pulse"></i><span ${ed('chip')}>${esc(p.chip)}</span></figcaption>
+      ${p.mini?`<span class="mini" data-par="-.06"><img src="${esc(src(p.mini,s))}" alt="" ${img(0,'mini')}></span>`:''}</figure></div>`},
+
+  heroLayers:{name:'Layered parallax hero', group:'Heroes', desc:'Five photo layers drift at different speeds; the title hides behind the rider',
+    props:{eyebrow:'Group rides, sorted', title:'Ride together', sub:'One map. Whole group. Last mile.', layers:[{img:a('heroSky'),speed:.02},{img:a('heroGlow'),speed:.04},{img:a('heroFar'),speed:.07},{img:a('heroNear'),speed:.1,front:true},{img:a('heroFore'),speed:.14,front:true}]},
+    fields:[T('eyebrow','Eyebrow'),T('title','Title (sits behind front layers)'),T('sub','Subtitle'),L('layers','Layers, back to front',[T('img','Image','img'),T('speed','Parallax speed','num',{step:.02,min:0,max:.3}),T('front','In front of title','bool')])],
+    render:(p,s)=>{const back=p.layers.filter(l=>!l.front),front=p.layers.filter(l=>l.front);const lay=(l)=>`<img class="hl-l" src="${esc(src(l.img,s))}" alt="" data-par="${+l.speed||0}">`;
+      return `<div class="hl">${back.map(lay).join('')}<div class="hl-t" data-par=".04"><p class="eyebrow" ${ed('eyebrow')}>${esc(p.eyebrow)}</p><h1 class="display xl" ${ed('title')}>${esc(p.title)}</h1></div>${front.map(lay).join('')}<p class="hl-sub" ${ed('sub')}>${esc(p.sub)}</p></div>`}},
+
+  depthStage:{name:'Depth scroll scenes', group:'Scroll scenes', desc:'Pinned full-screen scenes; each big title slips behind the riders as you scroll',
+    props:{slides:[{title:'Ride together',img:a('s1'),cut:a('s1c'),label:'Get the app',href:'#join',fy:50},{title:'Roll call',img:a('s2'),cut:a('s2c'),label:'Get the app',href:'#join',fy:59},{title:'Riding solo',img:a('s3'),cut:a('s3c'),label:'Get the app',href:'#join',fy:20},{title:'Offline maps',img:a('s4'),cut:a('s4c'),label:'Get the app',href:'#join',fy:72},{title:'Arrive together',img:a('s5'),cut:a('s5c'),label:'Get the app',href:'#join',fy:30}]},
+    fields:[L('slides','Scenes',[T('title','Title'),T('img','Photo','img'),T('cut','Cut-out (optional)','img'),T('label','Button'),T('href','Button link'),T('fy','Photo focus, % from top','num',{min:0,max:100,step:1})])],
+    render:(p,s,ctx)=>{const cur=Math.min((ctx.slide||0),p.slides.length-1);return `<div class="ds" style="--n:${p.slides.length}"><div class="ds-pin">${p.slides.map((sl,i)=>`<div class="ds-s${i===cur?' on':''}" style="--fy:${+sl.fy||50}%"><img class="ds-p" src="${esc(src(sl.img,s))}" alt="" ${img(0,'slides.'+i+'.img')}><h2 class="ds-t" ${ed('slides.'+i+'.title')}>${esc(sl.title)}</h2>${sl.cut?`<img class="ds-c" src="${esc(src(sl.cut,s))}" alt="">`:''}<span class="ds-scrim"></span><a class="btn light" href="${esc(safeHref(sl.href))}" ${ed('slides.'+i+'.label')}>${esc(sl.label)}</a></div>`).join('')}
+      <div class="ds-dots">${p.slides.map((_,i)=>`<i data-ds-dot="${i}" class="${i===cur?'on':''}"></i>`).join('')}</div></div></div>`}},
+
+  phoneTour:{name:'3D phone tour', group:'Scroll scenes', desc:'A phone turns in 3D and swaps screens while the steps scroll past',
+    props:{bg:a('topoMono'), kicker:'App tour', steps:[{title:'Sign in once',text:'Your crew, your rides and your settings follow you to any phone.',screen:a('scrLogin')},{title:'Live group map',text:'Everyone on one map, with their distance from you and the leader marked.',screen:a('scrMap')},{title:'Roll call in one tap',text:'See who is in, who is missing and who is waiting, before you roll out.',screen:a('scrRoll')},{title:'Your rider profile',text:'Miles logged, your club and a short bio for the people you ride with.',screen:a('scrProfile')}], cta:'Click here to be part of the ride', ctaHref:'#join', end:'Ready to roll?'},
+    fields:[T('kicker','Kicker'),L('steps','Steps',[T('title','Title'),T('text','Text','area'),T('screen','Phone screen (tall)','img')]),T('end','Closing title'),T('cta','Button'),T('ctaHref','Button link'),T('bg','Background','img')],
+    render:(p,s,ctx)=>{const cur=Math.min(ctx.slide||0,p.steps.length);return `<div class="pt" style="--n:${p.steps.length+1}"><div class="pt-pin" style="background-image:url('${esc(src(p.bg,s))}')" ${img(0,'bg')}>
+      <div class="pt-copy"><p class="kicker" ${ed('kicker')}>${esc(p.kicker)}</p>${p.steps.map((st,i)=>`<div class="pt-step${i===cur?' on':''}"><h3 ${ed('steps.'+i+'.title')}>${esc(st.title)}</h3><p ${ed('steps.'+i+'.text')}>${esc(st.text)}</p></div>`).join('')}
+      <div class="pt-step pt-end${cur===p.steps.length?' on':''}"><h2 class="h2" ${ed('end')}>${esc(p.end)}</h2><a class="btn" href="${esc(safeHref(p.ctaHref))}"><span ${ed('cta')}>${esc(p.cta)}</span>${icon('arrow',18)}</a></div></div>
+      <div class="pt-stage"><div class="phone pt-phone">${p.steps.map((st,i)=>`<img class="${i===Math.min(cur,p.steps.length-1)?'on':''}" src="${esc(src(st.screen,s))}" alt="" ${img(0,'steps.'+i+'.screen')}>`).join('')}</div></div>
+      <div class="pt-count"><b>01</b> / ${String(p.steps.length).padStart(2,'0')}<i><u></u></i></div></div></div>`}},
+
+  tiles:{name:'Feature tiles', group:'Content', desc:'Kicker, heading and icon cards that pop in',
+    props:{kicker:'Features', title:'Everything the group needs', tiles:[{icon:'alert',title:'Hazards and weather',text:'Warnings along your route, with the area and what to do.'},{icon:'search',title:'Search',text:'Find gas, food and more by any word, shown on the map.'},{icon:'sos',title:'SOS and crash detection',text:'Slide for help; a hard crash alerts your group automatically.'},{icon:'route',title:'Spoken turn-by-turn',text:'Directions in your helmet, so your eyes stay on the road.'},{icon:'users',title:'Roll call',text:'One tap shows who is in and who is missing.'},{icon:'map',title:'Offline maps',text:'Download the area before you lose signal.'}]},
+    fields:[T('kicker','Kicker'),T('title','Heading'),L('tiles','Tiles',[T('icon','Icon','select',{opts:Object.keys(ICONS)}),T('title','Title'),T('text','Text','area')])],
+    render:p=>`<div class="wrap pad"><p class="kicker" ${ed('kicker')}>${esc(p.kicker)}</p><h2 class="h2" ${ed('title')}>${esc(p.title)}</h2><div class="grid3">${p.tiles.map((t,i)=>`<article class="card" data-a="pop" style="--d:${(i%3)*.08}s"><span class="ico">${icon(t.icon)}</span><h3 ${ed('tiles.'+i+'.title')}>${esc(t.title)}</h3><p ${ed('tiles.'+i+'.text')}>${esc(t.text)}</p></article>`).join('')}</div></div>`},
+
+  photoTiles:{name:'Photo tiles', group:'Content', desc:'Tall photo cards with captions, a bento grid',
+    props:{kicker:'Rides', title:'Built for the long way round', tiles:[{img:a('group'),title:'Group rides',text:'Roll out together on one shared countdown.'},{img:a('forest'),title:'Solo days',text:'Share your live ride with the people at home.'},{img:a('rider'),title:'Sunset stops',text:'Pin the view and the group finds you.'}]},
+    fields:[T('kicker','Kicker'),T('title','Heading'),L('tiles','Tiles',[T('img','Photo','img'),T('title','Title'),T('text','Caption')])],
+    render:(p,s)=>`<div class="wrap pad"><p class="kicker" ${ed('kicker')}>${esc(p.kicker)}</p><h2 class="h2" ${ed('title')}>${esc(p.title)}</h2><div class="grid3">${p.tiles.map((t,i)=>`<figure class="ptile" data-a="rise" style="--d:${i*.08}s"><img src="${esc(src(t.img,s))}" alt="" ${img(0,'tiles.'+i+'.img')}><figcaption><b ${ed('tiles.'+i+'.title')}>${esc(t.title)}</b><span ${ed('tiles.'+i+'.text')}>${esc(t.text)}</span></figcaption></figure>`).join('')}</div></div>`},
+
+  carousel:{name:'Carousel', group:'Content', desc:'Swipeable gallery with arrows, snaps one card at a time',
+    props:{title:'On the road', items:[{img:a('rideCard'),cap:'Ride together. Arrive together.'},{img:a('phones'),cap:'The app on two phones'},{img:a('topoCard'),cap:'Offline topo maps'},{img:a('s3'),cap:'Riding solo'},{img:a('s1'),cap:'Five riders, one map'}]},
+    fields:[T('title','Heading'),L('items','Slides',[T('img','Image','img'),T('cap','Caption')])],
+    render:(p,s)=>`<div class="wrap pad"><div class="car-head"><h2 class="h2" ${ed('title')}>${esc(p.title)}</h2><span><button class="car-b" data-car="-1" aria-label="Previous">${icon('arrow',18)}</button><button class="car-b" data-car="1" aria-label="Next">${icon('arrow',18)}</button></span></div><div class="car" tabindex="0">${p.items.map((t,i)=>`<figure class="car-i"><img src="${esc(src(t.img,s))}" alt="" ${img(0,'items.'+i+'.img')}><figcaption ${ed('items.'+i+'.cap')}>${esc(t.cap)}</figcaption></figure>`).join('')}</div></div>`},
+
+  product:{name:'Product view', group:'Content', desc:'Big product image with thumbnails, price, options and a buy button',
+    props:{title:'Ridanza Pro, one year', price:'$29', note:'Placeholder price', text:'Everything in the free app, plus offline maps for every country and unlimited group size.', options:'Monthly, Yearly', cta:'Choose plan', ctaHref:'#join', images:[{img:a('phones')},{img:a('scrMap3d')},{img:a('scrLive')}]},
+    fields:[T('title','Name'),T('price','Price'),T('note','Small note'),T('text','Description','area'),T('options','Options, comma separated'),T('cta','Button'),T('ctaHref','Button link'),L('images','Images',[T('img','Image','img')])],
+    render:(p,s)=>`<div class="wrap pad pv"><div class="pv-media"><div class="pv-main">${p.images.map((m,i)=>`<img class="${i?'':'on'}" src="${esc(src(m.img,s))}" alt="" ${img(0,'images.'+i+'.img')}>`).join('')}</div><div class="pv-th">${p.images.map((m,i)=>`<button data-pv="${i}" class="${i?'':'on'}"><img src="${esc(src(m.img,s))}" alt=""></button>`).join('')}</div></div>
+      <div class="pv-info"><h2 class="h2" ${ed('title')}>${esc(p.title)}</h2><p class="pv-price"><b ${ed('price')}>${esc(p.price)}</b> <small ${ed('note')}>${esc(p.note)}</small></p><p ${ed('text')}>${esc(p.text)}</p><div class="pv-opts">${String(p.options||'').split(',').filter(x=>x.trim()).map((o,i)=>`<button class="${i?'':'on'}">${esc(o.trim())}</button>`).join('')}</div><a class="btn" href="${esc(safeHref(p.ctaHref))}" ${ed('cta')}>${esc(p.cta)}</a></div></div>`},
+
+  stats:{name:'Stats row', group:'Content', desc:'Big numbers that count up when they scroll in',
+    props:{items:[{num:'1',unit:'link',text:'brings the whole group into one ride'},{num:'1',unit:'tap',text:"roll call: who's in, who's missing"},{num:'9',unit:'tools',text:'core tools, from navigation to SOS'},{num:'0',unit:'bars',text:"offline maps keep working where signal doesn't"}]},
+    fields:[L('items','Numbers',[T('num','Number'),T('unit','Unit'),T('text','Text')])],
+    render:p=>`<div class="wrap pad stats">${p.items.map((t,i)=>`<div class="stat" data-a="rise" style="--d:${i*.08}s"><b data-count="${esc(t.num)}" ${ed('items.'+i+'.num')}>${esc(t.num)}</b><small ${ed('items.'+i+'.unit')}>${esc(t.unit)}</small><p ${ed('items.'+i+'.text')}>${esc(t.text)}</p></div>`).join('')}</div>`},
+
+  splitCards:{name:'Heading with cards', group:'Content', desc:'Heading and intro on the left, stacked detail cards and notes on the right',
+    props:{kicker:'No signal', title:'Built for dead zones', lede:"The best roads lose signal. Ridanza keeps what matters on your phone and sends it the moment you're back in range.", cards:[{icon:'bell',title:'Alerts wait for signal',text:'SOS-menu alerts, chat and roll call answers are held and sent in order when signal returns.'},{icon:'sos',title:'SOS with no data',text:'Falls back to a text message when there is no data connection.'},{icon:'battery',title:'Low-battery heads-up',text:'Your group hears from you at 15%, before your phone goes dark.'}], note:'Know the limits: delivery is not guaranteed and it does not replace emergency services.'},
+    fields:[T('kicker','Kicker'),T('title','Heading'),T('lede','Intro','area'),L('cards','Cards',[T('icon','Icon','select',{opts:Object.keys(ICONS)}),T('title','Title'),T('text','Text','area')]),T('note','Note','area')],
+    render:p=>`<div class="wrap pad sc"><div class="sc-l"><p class="kicker" ${ed('kicker')}>${esc(p.kicker)}</p><h2 class="h2 big" ${ed('title')}>${esc(p.title)}</h2><p class="lede" ${ed('lede')}>${esc(p.lede)}</p></div><div class="sc-r">${p.cards.map((c,i)=>`<article class="card row" data-a="rise" style="--d:${i*.08}s"><span class="ico">${icon(c.icon)}</span><div><h3 ${ed('cards.'+i+'.title')}>${esc(c.title)}</h3><p ${ed('cards.'+i+'.text')}>${esc(c.text)}</p></div></article>`).join('')}<p class="note" ${ed('note')}>${esc(p.note)}</p></div></div>`},
+
+  quotes:{name:'Quotes', group:'Content', desc:'Three quote cards (fill in real quotes with permission)',
+    props:{kicker:'Riders', title:'What riders say', items:[{q:'Add a real rider quote here, with their permission.',who:'Rider name',where:'Club or city'},{q:'Add a real rider quote here, with their permission.',who:'Rider name',where:'Club or city'},{q:'Add a real rider quote here, with their permission.',who:'Rider name',where:'Club or city'}]},
+    fields:[T('kicker','Kicker'),T('title','Heading'),L('items','Quotes',[T('q','Quote','area'),T('who','Name'),T('where','Club or city')])],
+    render:p=>`<div class="wrap pad"><p class="kicker" ${ed('kicker')}>${esc(p.kicker)}</p><h2 class="h2" ${ed('title')}>${esc(p.title)}</h2><div class="grid3">${p.items.map((t,i)=>`<blockquote class="card" data-a="rise" style="--d:${i*.08}s"><p ${ed('items.'+i+'.q')}>“${esc(t.q)}”</p><footer><i class="av"></i><span><b ${ed('items.'+i+'.who')}>${esc(t.who)}</b><small ${ed('items.'+i+'.where')}>${esc(t.where)}</small></span></footer></blockquote>`).join('')}</div></div>`},
+
+  join:{name:'Sign-up form', group:'Conversion', desc:'Heading, short text and an email form (front end only)',
+    props:{title:'Join early access', text:'Be first to ride with the group map. One email when the app opens in your country.', placeholder:'you@example.com', button:'Join', fine:'This form is a front-end demo: nothing is sent.', img:a('phones')},
+    fields:[T('title','Heading'),T('text','Text','area'),T('placeholder','Field hint'),T('button','Button'),T('fine','Small print'),T('img','Image','img')],
+    render:(p,s)=>`<div class="wrap pad join"><div><h2 class="h2 big" ${ed('title')}>${esc(p.title)}</h2><p class="lede" ${ed('text')}>${esc(p.text)}</p><form class="jf" data-form><input type="email" required placeholder="${esc(p.placeholder)}" aria-label="Email"><button class="btn" type="submit" ${ed('button')}>${esc(p.button)}</button></form><p class="fine" ${ed('fine')}>${esc(p.fine)}</p></div><img class="join-img" data-a="zoom" src="${esc(src(p.img,s))}" alt="" ${img(0,'img')}></div>`},
+
+  faq:{name:'FAQ', group:'Conversion', desc:'Questions that open and close',
+    props:{title:'Questions', items:[{q:'Does it work without signal?',a:'Offline maps keep working, and alerts wait in an outbox until you are back in range.'},{q:'Which phones are supported?',a:'iOS and Android. Store links are coming soon.'},{q:'How much does it cost, and when does it launch?',a:'Pricing and launch dates are announced to early access first.'}]},
+    fields:[T('title','Heading'),L('items','Questions',[T('q','Question'),T('a','Answer','area')])],
+    render:p=>`<div class="wrap pad faq"><h2 class="h2" ${ed('title')}>${esc(p.title)}</h2><div>${p.items.map((t,i)=>`<details${i?'':' open'}><summary><span ${ed('items.'+i+'.q')}>${esc(t.q)}</span><i>+</i></summary><p ${ed('items.'+i+'.a')}>${esc(t.a)}</p></details>`).join('')}</div></div>`},
+
+  finalCta:{name:'Closing banner', group:'Conversion', desc:'Full-bleed photo with a giant title and one button',
+    props:{img:a('s3'), title:'Ready to roll?', cta:'Join early access', ctaHref:'#join'},
+    fields:[T('title','Title'),T('cta','Button'),T('ctaHref','Button link'),T('img','Photo','img')],
+    render:(p,s)=>`<div class="wrap pad"><div class="fc"><img src="${esc(src(p.img,s))}" alt="" data-par=".06" ${img(0,'img')}><span class="shade"></span><h2 class="display xl" data-a="rise" ${ed('title')}>${esc(p.title)}</h2><a class="btn" href="${esc(safeHref(p.ctaHref))}" ${ed('cta')}>${esc(p.cta)}</a></div></div>`},
+
+  footer:{name:'Footer', group:'Basics', desc:'Logo, link columns and small print',
+    props:{logo:'RIDANZA', cols:[{title:'App',links:'App tour, Features, Safety'},{title:'Company',links:'About, Press, Contact'},{title:'Legal',links:'Privacy, Terms'}], fine:'© Ridanza. Footer links are placeholders.'},
+    fields:[T('logo','Logo text'),L('cols','Columns',[T('title','Title'),T('links','Links, comma separated')]),T('fine','Small print')],
+    render:p=>`<div class="wrap pad ft"><b class="nv-logo" ${ed('logo')}>${esc(p.logo)}</b>${p.cols.map((c,i)=>`<div><h4 ${ed('cols.'+i+'.title')}>${esc(c.title)}</h4>${String(c.links||'').split(',').filter(x=>x.trim()).map(x=>`<a href="#">${esc(x.trim())}</a>`).join('')}</div>`).join('')}<p class="fine" ${ed('fine')}>${esc(p.fine)}</p></div>`},
+
+  blank:{name:'Blank canvas', group:'Basics', desc:'Empty section: drop any elements on it and place them freely',
+    props:{height:560, bg:'', color:'surface'},
+    fields:[T('height','Height (px at desktop)','num',{min:120,max:2000,step:10}),T('color','Background colour','select',{opts:['bg','surface','tile','accent']}),T('bg','Background image (optional)','img')],
+    render:(p,s)=>`<div class="blank" style="--h:${+p.height||560};background-color:var(--${esc(p.color||'surface')});${p.bg?`background-image:url('${esc(src(p.bg,s))}')`:''}" ${img(0,'bg')}></div>`},
+};
+
+/* ---------- Free elements (positioned on a 1200-wide grid inside any section) ---------- */
+const ELEMENTS = {
+  heading:{name:'Heading', w:560, props:{text:'Add a heading', fs:72, color:'text', align:'left', font:'display'}},
+  text:{name:'Paragraph', w:420, props:{text:'Add a little bit of body text. Double-click to edit.', fs:18, color:'muted', align:'left', font:'body'}},
+  button:{name:'Button', w:220, props:{text:'Get started', href:'#', fs:16, style:'solid'}},
+  badge:{name:'Status chip', w:260, props:{text:'Live · 4 riders nearby', fs:14}},
+  image:{name:'Image', w:420, h:300, props:{src:a('rideCard'), radius:18, fit:'cover'}},
+  phone:{name:'Phone mockup', w:240, h:500, props:{src:a('scrMap')}},
+  depth:{name:'Depth photo', w:360, h:560, props:{plate:a('heroSky'), cut:a('heroNear'), word:'Ride'}},
+  shape:{name:'Shape', w:200, h:200, props:{shape:'rect', fill:'accent', radius:24, opacity:1}},
+  icon:{name:'Icon', w:64, h:64, props:{icon:'star', color:'accent'}},
+  divider:{name:'Line', w:400, h:4, props:{fill:'line'}},
+};
+const colorVal = c => !c ? 'inherit' : (THEMES.night[c] !== undefined ? `var(--${c})` : c);
+
+function renderElement(el, site){
+  const p = el.props, st = [`--x:${el.x}`,`--y:${el.y}`,`--w:${el.w}`, el.h?`--h:${el.h}`:'', `z-index:${el.z||1}`, p.opacity!=null&&p.opacity!==1?`opacity:${p.opacity}`:'', p.fs?`--fs:${p.fs}`:''].filter(Boolean).join(';');
+  const an = el.anim && el.anim.type && el.anim.type!=='none' ? (el.anim.type==='parallax' ? ` data-par="${+el.anim.speed||.1}"` : ` data-a="${el.anim.type}" style="--d:${+el.anim.delay||0}s"`) : '';
+  let inner = '';
+  switch(el.kind){
+    case 'heading': inner = `<h2 class="e-h" style="color:${colorVal(p.color)};text-align:${p.align};font-family:var(--f${p.font==='body'?'b':'d'})" data-ef>${esc(p.text)}</h2>`; break;
+    case 'text': inner = `<p class="e-p" style="color:${colorVal(p.color)};text-align:${p.align};font-family:var(--f${p.font==='display'?'d':'b'})" data-ef>${esc(p.text)}</p>`; break;
+    case 'button': inner = `<a class="btn${p.style==='ghost'?' ghost':''}" href="${esc(safeHref(p.href))}" data-ef>${esc(p.text)}</a>`; break;
+    case 'badge': inner = `<span class="chip st"><i class="pulse"></i><span data-ef>${esc(p.text)}</span></span>`; break;
+    case 'image': inner = `<img class="e-img" src="${esc(src(p.src,site))}" alt="" style="border-radius:${+p.radius||0}px;object-fit:${p.fit==='contain'?'contain':'cover'}">`; break;
+    case 'phone': inner = `<div class="phone e-phone"><img class="on" src="${esc(src(p.src,site))}" alt=""></div>`; break;
+    case 'depth': inner = `<div class="cover e-depth"><img src="${esc(src(p.plate,site))}" alt=""><span class="cover-word" data-ef>${esc(p.word)}</span><img class="cut" src="${esc(src(p.cut,site))}" alt=""></div>`; break;
+    case 'shape': inner = `<i class="e-shape" style="background:${colorVal(p.fill)};border-radius:${p.shape==='circle'?'50%':(+p.radius||0)+'px'}"></i>`; break;
+    case 'icon': inner = `<span class="e-icon" style="color:${colorVal(p.color)}">${icon(p.icon,'100%')}</span>`; break;
+    case 'divider': inner = `<i class="e-shape" style="background:${colorVal(p.fill)}"></i>`; break;
+  }
+  return `<div class="el el-${el.kind}" data-eid="${el.id}" style="${st}"><div class="el-in"${an}>${inner}</div></div>`;
+}
+
+function renderSection(sec, site, ctx={}){
+  const def = SECTIONS[sec.type]; if(!def) return '';
+  const els = (sec.elements||[]).slice().sort((x,y)=>x.y-y.y);
+  const anim = sec.anim && sec.anim!=='none' ? ` data-sa="${sec.anim}"` : '';
+  return `<section class="sec s-${sec.type}" id="${esc(sec.anchor||sec.id)}" data-sid="${sec.id}"${anim}>${def.render(sec.props, site, ctx)}${els.length?`<div class="els">${els.map(e=>renderElement(e,site)).join('')}</div>`:''}</section>`;
+}
+function renderPage(site, page, ctx={}){
+  return page.sections.map(s => renderSection(s, site, Object.assign({}, ctx, {slide:(ctx.slides||{})[s.id]}))).join('');
+}
+function fontLinks(site){
+  const f = FONTS[site.theme.font]; return f && f.g ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${f.g}&display=swap">` : '';
+}
+
+/* ---------- Site CSS (used in the editor frame, the preview and the export) ---------- */
+const SITE_CSS = `
+@font-face{font-family:'Anton';src:url(fonts/anton.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Inter';src:url(fonts/inter-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Inter';src:url(fonts/inter-700.woff2) format('woff2');font-weight:700;font-display:swap}
+.site{container-type:inline-size;background:var(--bg);color:var(--text);font:400 17px/1.55 var(--fb);--vh:760px;overflow:clip;-webkit-font-smoothing:antialiased}
+.site *{box-sizing:border-box;min-width:0}
+.site img{display:block;max-width:100%}
+.site a{color:inherit}
+.sec{position:relative;container-type:inline-size}
+.wrap{width:min(1180px,100%);margin:0 auto;padding-inline:clamp(16px,3cqw,40px)}
+.pad{padding-block:clamp(48px,8cqw,112px)}
+.display{font-family:var(--fd);text-transform:var(--up);font-weight:400;line-height:.95;letter-spacing:-.01em;font-size:clamp(44px,7.4cqw,104px);margin:0}
+.display span{display:block}.display .acc{color:var(--accent)}
+.display.xl{font-size:clamp(56px,13cqw,190px)}
+.h2{font-family:var(--fd);text-transform:var(--up);font-weight:400;font-size:clamp(34px,4.6cqw,62px);line-height:1;margin:0 0 clamp(20px,3cqw,40px)}
+.h2.big{font-size:clamp(44px,6.4cqw,84px)}
+.kicker{color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:13px;color:var(--muted);margin:0 0 22px}
+.eyebrow::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.lede{color:var(--muted);font-size:clamp(16px,1.5cqw,19px);max-width:36em;margin:20px 0 0}
+.fine{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;background:var(--accent);color:var(--accentText)!important;font:700 15px/1 var(--fb);padding:15px 22px;border-radius:99px;text-decoration:none;border:0;cursor:pointer;white-space:nowrap;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--text)!important;box-shadow:inset 0 0 0 1px var(--line)}
+.btn.light{background:#fff;color:#111!important}
+.btn.sm{padding:11px 16px;font-size:13px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 0}
+.chip{display:inline-flex;gap:8px;align-items:center;background:rgba(10,10,10,.72);color:#fff;backdrop-filter:blur(8px);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:700}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px;margin:0}
+.card h3{font-size:18px;margin:14px 0 6px}.card p{color:var(--muted);margin:0;font-size:15px}
+.card.row{display:flex;gap:16px}.card.row h3{margin-top:2px}
+.ico{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);flex:none}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+/* nav */
+.s-nav{position:sticky;top:0;z-index:50;padding:14px clamp(12px,3cqw,32px)}
+.nv{position:relative;display:flex;align-items:center;gap:20px;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:99px;padding:8px 8px 8px 22px;max-width:1180px;margin:0 auto}
+.nv-logo{font:700 15px var(--fb);letter-spacing:.14em;text-transform:uppercase}
+.nv-links{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--muted)}.nv-links a{text-decoration:none}
+.nv-bar{position:absolute;left:22px;bottom:-1px;height:2px;width:0;background:var(--accent);border-radius:2px}
+/* hero split */
+.s-heroSplit{overflow:hidden}
+.hs-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.35;mask-image:linear-gradient(#000 40%,transparent)}
+.hs{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(24px,4cqw,60px);align-items:center;padding-block:clamp(40px,7cqw,100px)}
+.cover{position:relative;aspect-ratio:3/4;border-radius:calc(var(--r)*1.6);overflow:hidden;margin:0;background:#222;box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none}
+.cover-word{position:absolute;left:0;right:0;top:12%;text-align:center;font:400 clamp(44px,9cqw,120px)/1 'Anton',var(--fd);text-transform:uppercase;color:#fff;z-index:1}
+.cover .cut{z-index:2}.cover .shade{position:absolute;inset:0;z-index:3;background:linear-gradient(transparent 60%,rgba(0,0,0,.55))}
+.cover .chip{position:absolute;right:16px;bottom:16px;z-index:4}
+.mini{position:absolute;left:-6%;bottom:12%;z-index:5;width:58%;border-radius:18px;padding:6px;background:#0b0b0b;transform:rotate(-8deg);box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.mini img{border-radius:12px}
+/* layered hero */
+.hl{position:relative;height:clamp(560px,62cqw,880px);overflow:hidden;background:#111}
+.hl-l{position:absolute;inset:-14% 0 auto;width:100%;height:128%;object-fit:cover;max-width:none}
+.hl-t{position:absolute;inset:14% 0 auto;text-align:center;color:#fff}
+.hl-t .eyebrow{color:#ddd;border-color:rgba(255,255,255,.3)}
+.hl-sub{position:absolute;left:0;right:0;bottom:7%;text-align:center;color:#fff;font-weight:700;font-size:clamp(16px,1.6cqw,22px);z-index:9;margin:0}
+/* depth stage */
+.ds{position:relative}
+.ds-pin{position:relative;height:clamp(560px,56cqw,760px);overflow:hidden;background:#111}
+.ds-s{position:absolute;inset:0;opacity:0;transition:opacity .4s}.ds-s.on{opacity:1}
+.ds-s>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% var(--fy);max-width:none}
+.ds-t{position:absolute;left:4%;right:4%;top:22%;z-index:1;text-align:center;margin:0;color:#fff;font:italic 400 clamp(56px,14cqw,220px)/.9 'Anton',var(--fd);text-transform:uppercase;transform-origin:50% 60%}
+.ds-c{z-index:2}.ds-scrim{position:absolute;inset:0;z-index:3;background:linear-gradient(transparent 55%,rgba(0,0,0,.6));pointer-events:none}
+.ds-s .btn{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);z-index:4}
+.ds-dots{position:absolute;right:20px;top:50%;transform:translateY(-50%);display:grid;gap:8px;z-index:6}
+.ds-dots i{width:6px;height:22px;border-radius:4px;background:rgba(255,255,255,.35);cursor:pointer}.ds-dots i.on{background:var(--accent)}
+/* phone tour */
+.pt-pin{position:relative;height:clamp(600px,58cqw,780px);display:grid;grid-template-columns:1fr 1fr;align-items:center;background-size:cover;background-position:center;background-color:var(--bg);overflow:hidden;padding-inline:clamp(20px,6cqw,90px)}
+.pt-pin::before{content:'';position:absolute;inset:0;background:radial-gradient(60% 60% at 70% 50%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%)}
+.pt-copy{position:relative;display:grid;z-index:2}
+.pt-step{grid-area:2/1;align-self:start;background:color-mix(in srgb,var(--bg) 62%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,2.4cqw,32px);max-width:520px;opacity:0;transform:translateY(20px);transition:opacity .45s,transform .45s;pointer-events:none}
+.pt-step.on{opacity:1;transform:none;pointer-events:auto}
+.pt-step h3{font:400 clamp(32px,4.2cqw,58px)/1 var(--fd);text-transform:var(--up);margin:0 0 14px}
+.pt-step p{color:var(--muted);font-size:18px;max-width:26em;margin:0}
+.pt-end .btn{margin-top:8px}
+.pt-stage{position:relative;perspective:1400px;display:grid;place-items:center}
+.phone{position:relative;aspect-ratio:600/1300;border-radius:34px;background:#0b0b0b;padding:9px;box-shadow:0 0 0 2px #2d2f33,0 50px 80px -20px rgba(0,0,0,.7)}
+.phone img{position:absolute;inset:9px;width:calc(100% - 18px);height:calc(100% - 18px);object-fit:cover;border-radius:26px;opacity:0;transition:opacity .4s;max-width:none}
+.phone img.on{opacity:1}
+.pt-phone{width:clamp(200px,22cqw,300px);transform:rotateY(-16deg) rotateX(6deg);transform-style:preserve-3d}
+.pt-count{position:absolute;left:clamp(20px,6cqw,90px);bottom:28px;font:700 12px var(--fb);letter-spacing:.1em;color:var(--muted);display:flex;gap:10px;align-items:center}
+.pt-count b{color:var(--text)}.pt-count i{display:block;width:90px;height:2px;background:var(--line)}.pt-count u{display:block;height:100%;width:0;background:var(--accent)}
+/* photo tiles, carousel, product */
+.ptile{position:relative;margin:0;border-radius:var(--r);overflow:hidden;aspect-ratio:3/4}
+.ptile img{width:100%;height:100%;object-fit:cover;transition:transform .6s}.ptile:hover img{transform:scale(1.04)}
+.ptile figcaption{position:absolute;inset:auto 0 0;padding:22px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;display:grid;gap:4px}
+.ptile b{font:400 26px/1 var(--fd);text-transform:var(--up)}.ptile span{font-size:14px;color:#ddd}
+.car-head{display:flex;justify-content:space-between;align-items:end;gap:16px}.car-head span{display:flex;gap:8px;margin-bottom:28px}
+.car-b{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer}.car-b:first-child svg{transform:scaleX(-1)}
+.car{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}.car::-webkit-scrollbar{display:none}
+.car-i{flex:0 0 min(78%,520px);scroll-snap-align:start;margin:0}
+.car-i img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r)}
+.car-i figcaption{margin-top:10px;color:var(--muted);font-size:15px}
+.pv{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(24px,4cqw,56px);align-items:center}
+.pv-main{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.pv-main img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s;max-width:none}.pv-main img.on{opacity:1}
+.pv-th{display:flex;gap:10px;margin-top:12px}.pv-th button{width:76px;height:60px;padding:0;border-radius:10px;overflow:hidden;border:2px solid transparent;background:var(--surface);cursor:pointer}
+.pv-th button.on{border-color:var(--accent)}.pv-th img{width:100%;height:100%;object-fit:cover}
+.pv-price b{font:400 44px var(--fd)}.pv-price small{color:var(--muted)}
+.pv-info p{color:var(--muted)}
+.pv-opts{display:flex;gap:8px;margin:18px 0 24px;flex-wrap:wrap}.pv-opts button{border:1px solid var(--line);background:none;color:var(--text);border-radius:99px;padding:10px 16px;font:700 14px var(--fb);cursor:pointer}.pv-opts button.on{background:var(--text);color:var(--bg)}
+/* stats, split cards, quotes, join, faq, final, footer */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
+.stat{padding:28px 20px 0 0;border-right:1px solid var(--line);margin-right:20px}.stat:last-child{border:0}
+.stat b{font:400 clamp(56px,7cqw,96px)/1 var(--fd)}.stat small{color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-left:6px}
+.stat p{color:var(--muted);margin:10px 0 0;font-size:15px}
+.sc{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5cqw,72px);align-items:start}.sc-r{display:grid;gap:14px}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;color:var(--muted);font-size:14px;margin:6px 0 0}
+blockquote.card p{color:var(--text);font-size:17px}
+blockquote footer{display:flex;gap:12px;align-items:center;margin-top:22px}blockquote footer span{display:grid}blockquote small{color:var(--muted)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--tile)}
+.join{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5cqw,72px);align-items:center}
+.jf{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}.jf input{flex:1 1 220px;font:16px var(--fb);padding:14px 18px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.join-img{border-radius:var(--r);width:100%}
+.jf-ok{color:var(--accent);font-weight:700;margin-top:14px}
+.faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:40px}
+.faq details{border-bottom:1px solid var(--line);padding:18px 0}.faq summary{display:flex;justify-content:space-between;gap:16px;cursor:pointer;font-weight:700;list-style:none}
+.faq summary::-webkit-details-marker{display:none}.faq summary i{font-style:normal;color:var(--accent);font-size:22px;line-height:1;transition:transform .25s}
+.faq details[open] summary i{transform:rotate(45deg)}.faq details p{color:var(--muted);margin:10px 0 0}
+.fc{position:relative;border-radius:calc(var(--r)*1.6);overflow:hidden;min-height:clamp(380px,42cqw,560px);display:flex;flex-direction:column;justify-content:end;align-items:start;padding:clamp(24px,4cqw,56px);color:#fff}
+.fc>img{position:absolute;inset:-8% 0;width:100%;height:116%;object-fit:cover;max-width:none}.fc .shade{position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.7))}
+.fc h2,.fc .btn{position:relative}.fc .btn{margin-top:20px}
+.ft{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:24px;border-top:1px solid var(--line)}
+.ft h4{margin:0 0 10px;font-size:14px}.ft a{display:block;color:var(--muted);text-decoration:none;font-size:14px;padding:3px 0}.ft .fine{grid-column:1/-1;margin:20px 0 0}
+.blank{min-height:calc(var(--h) / 1200 * 100cqw);background-size:cover;background-position:center}
+/* free elements on a 1200 grid that scales with the section */
+.els{position:absolute;inset:0;pointer-events:none;z-index:20}
+.el{position:absolute;left:calc(var(--x) / 1200 * 100cqw);top:calc(var(--y) / 1200 * 100cqw);width:calc(var(--w) / 1200 * 100cqw);pointer-events:auto}
+.el-in{width:100%;height:100%}
+.el-image,.el-phone,.el-depth,.el-shape,.el-icon,.el-divider{height:calc(var(--h) / 1200 * 100cqw)}
+.e-h{margin:0;font-weight:400;font-size:calc(var(--fs) / 1200 * 100cqw);line-height:1;text-transform:var(--up)}
+.e-h[style*="--fb"]{font-weight:700;text-transform:none}
+.e-p{margin:0;font-size:max(13px,calc(var(--fs) / 1200 * 100cqw))}
+.el-button .btn{font-size:max(13px,calc(var(--fs) / 1200 * 100cqw))}
+.e-img,.e-shape{display:block;width:100%;height:100%}
+.e-phone{width:100%;height:100%;aspect-ratio:auto}
+.e-depth{width:100%;height:100%;aspect-ratio:auto}.e-depth .cover-word{font-size:calc(var(--w) / 1200 * 100cqw * .3)}
+.e-icon,.e-icon svg{display:block;width:100%;height:100%}
+.chip.st{font-size:max(12px,calc(var(--fs) / 1200 * 100cqw))}
+/* phones and narrow screens: Canva-style "resize for mobile" stacks free elements in reading order */
+@container (max-width:700px){
+  .grid3,.stats,.sc,.join,.faq,.pv{grid-template-columns:minmax(0,1fr)}
+  .stat{border-right:0;border-bottom:1px solid var(--line);padding-bottom:20px;margin:0}
+  .hs{grid-template-columns:minmax(0,1fr)}.cover{max-width:420px;width:100%;justify-self:center}
+  .nv-links{display:none}.nv .btn{margin-left:auto}
+  .pt-pin{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;padding-block:60px 70px;align-items:start}
+  .pt-stage{order:-1}.pt-phone{width:min(46cqw,220px)}
+  .ft{grid-template-columns:1fr 1fr}.ft>b{grid-column:1/-1}
+  .ds-t{top:30%}
+  .els{position:static;display:flex;flex-direction:column;gap:14px;padding:24px clamp(16px,5cqw,24px)}
+  .s-blank .blank{min-height:0}
+  .s-blank{background:var(--surface)}
+  .el{position:static;width:auto;max-width:100%;height:auto}
+  .el-image,.el-phone,.el-depth,.el-shape,.el-icon{height:auto}
+  .e-img{height:auto;aspect-ratio:calc(var(--w) / var(--h))}
+  .el-phone{width:min(240px,70%);align-self:center}.e-phone{aspect-ratio:600/1300}
+  .el-depth{width:min(360px,100%);align-self:center}.e-depth{aspect-ratio:calc(var(--w) / var(--h))}.e-depth .cover-word{font-size:22cqw}
+  .el-shape,.el-divider{display:none}
+  .el-icon{width:56px}.e-icon{height:56px}
+  .e-h{font-size:clamp(34px,calc(var(--fs) * .16cqw),64px)}
+}
+/* motion (live pages only) */
+.live [data-a]{opacity:0;transition:opacity .8s cubic-bezier(.2,.7,.2,1) var(--d,0s),transform .8s cubic-bezier(.2,.7,.2,1) var(--d,0s)}
+.live [data-a=rise]{transform:translateY(34px)}.live [data-a=zoom]{transform:scale(.92)}.live [data-a=pop]{transform:translateY(24px) scale(.96)}.live [data-a=slide]{transform:translateX(-50px)}
+.live [data-a].in{opacity:1;transform:none}
+.live [data-sa]{opacity:0;transform:translateY(40px);transition:opacity .9s,transform .9s}.live [data-sa].in{opacity:1;transform:none}
+.live .ds{height:calc(var(--vh) * (var(--n) * .9 + .3))}
+.live .ds-pin{position:sticky;top:0;height:var(--vh)}
+.live .ds-s{transition:none}
+.live .pt{height:calc(var(--vh) * (var(--n) * .75 + .3))}
+.live .pt-pin{position:sticky;top:0;height:var(--vh)}
+@media (prefers-reduced-motion:reduce){.live [data-a],.live [data-sa]{opacity:1!important;transform:none!important;transition:none}.pulse{animation:none}}
+`;
+
+/* ---------- Scroll runtime: shared by the preview and the exported site ---------- */
+function RUNTIME(root, scroller){
+  const win = !scroller || scroller === window; const sc = win ? window : scroller;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const vh = () => win ? innerHeight : scroller.clientHeight;
+  const top0 = () => win ? 0 : scroller.getBoundingClientRect().top;
+  const clamp = (v,a=0,b=1) => Math.max(a, Math.min(b, v));
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const $$ = s => Array.from(root.querySelectorAll(s));
+  root.classList.add('live');
+  const setVh = () => root.style.setProperty('--vh', vh() + 'px'); setVh();
+  const counters = new WeakSet();
+  function count(el){ if(counters.has(el)) return; counters.add(el); const n = parseFloat(el.dataset.count); if(isNaN(n) || reduce){ return; } const t0 = performance.now(), dec = (el.dataset.count.split('.')[1]||'').length; const step = now => { const t = clamp((now - t0) / 1200); el.textContent = (n * ease(t)).toFixed(dec); if(t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  function frame(){
+    const H = vh(), T = top0();
+    for(const el of $$('[data-a]:not(.in),[data-sa]:not(.in)')){ const r = el.getBoundingClientRect(); if(r.top - T < H * .9 && r.bottom - T > 0) el.classList.add('in'); }
+    for(const el of $$('[data-count]')){ const r = el.getBoundingClientRect(); if(r.top - T < H * .9) count(el); }
+    if(!reduce) for(const el of $$('[data-par]')){ const r = el.getBoundingClientRect(); const c = r.top - T + r.height / 2 - H / 2; el.style.transform = `translate3d(0,${(-c * parseFloat(el.dataset.par)).toFixed(1)}px,0)`; }
+    for(const ds of $$('.ds')){
+      const r = ds.getBoundingClientRect(), n = +getComputedStyle(ds).getPropertyValue('--n') || 1;
+      const p = clamp(-(r.top - T) / Math.max(1, r.height - H)); const pos = p * n * .9999; const i = Math.floor(pos), f = pos - i;
+      ds.querySelectorAll('.ds-s').forEach((s, k) => {
+        const on = k === i, nxt = k === i + 1; const fade = clamp((f - .78) / .22);
+        s.style.opacity = on ? 1 : (nxt ? fade : 0); s.style.zIndex = nxt ? 2 : (on ? 1 : 0);
+        if(reduce) return; const lf = on ? f : (nxt ? 0 : 0);
+        const t = s.querySelector('.ds-t'), pl = s.querySelector('.ds-p'), cu = s.querySelector('.ds-c');
+        if(t) t.style.transform = `translateY(${(lf * -10).toFixed(2)}%) scale(${(1.28 - .28 * ease(clamp(lf * 1.6))).toFixed(3)})`;
+        if(pl) pl.style.transform = `scale(${(1.1 - .1 * lf).toFixed(3)})`;
+        if(cu) cu.style.transform = `translateY(${(lf * -2.5).toFixed(2)}%) scale(${(1.06 - .04 * lf).toFixed(3)})`;
+      });
+      ds.querySelectorAll('.ds-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    }
+    for(const pt of $$('.pt')){
+      const r = pt.getBoundingClientRect(), steps = pt.querySelectorAll('.pt-step'), n = steps.length;
+      const p = clamp(-(r.top - T) / Math.max(1, r.height - H)); const pos = p * n * .9999, i = Math.floor(pos), f = pos - i;
+      steps.forEach((s, k) => s.classList.toggle('on', k === i));
+      const imgs = pt.querySelectorAll('.pt-phone img'); imgs.forEach((im, k) => im.classList.toggle('on', k === Math.min(i, imgs.length - 1)));
+      const ph = pt.querySelector('.pt-phone'); if(ph && !reduce){ const y = -22 + 44 * p, end = i === n - 1; ph.style.transform = `rotateY(${(end ? 18 : y + Math.sin(f * Math.PI) * 6).toFixed(1)}deg) rotateX(${(6 - 4 * Math.sin(f * Math.PI)).toFixed(1)}deg) translateY(${(Math.sin(f * Math.PI) * -12).toFixed(1)}px)`; }
+      const b = pt.querySelector('.pt-count b'); if(b) b.textContent = String(Math.min(i + 1, n - 1)).padStart(2, '0'); const u = pt.querySelector('.pt-count u'); if(u) u.style.width = (p * 100).toFixed(1) + '%';
+    }
+    const docH = win ? document.documentElement.scrollHeight : scroller.scrollHeight, st = win ? scrollY : scroller.scrollTop;
+    for(const b of $$('[data-progress]')) b.style.width = `calc((100% - 44px) * ${clamp(st / Math.max(1, docH - H)).toFixed(4)})`;
+  }
+  let raf = 0; const req = () => { if(!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
+  const onRes = () => { setVh(); req(); };
+  sc.addEventListener('scroll', req, {passive:true}); addEventListener('resize', onRes);
+  const onClick = e => {
+    const car = e.target.closest('[data-car]'); if(car){ const c = car.closest('.sec').querySelector('.car'); c.scrollBy({left:(+car.dataset.car) * c.clientWidth * .8, behavior:'smooth'}); return; }
+    const pv = e.target.closest('[data-pv]'); if(pv){ const box = pv.closest('.pv'); box.querySelectorAll('.pv-main img,.pv-th button').forEach(x => x.classList.remove('on')); box.querySelectorAll('.pv-main img')[+pv.dataset.pv].classList.add('on'); pv.classList.add('on'); return; }
+    const op = e.target.closest('.pv-opts button'); if(op){ op.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === op)); return; }
+    const dot = e.target.closest('[data-ds-dot]'); if(dot){ const ds = dot.closest('.ds'); const r = ds.getBoundingClientRect(), n = ds.querySelectorAll('.ds-s').length; const y = (win ? scrollY : scroller.scrollTop) + r.top - top0() + (+dot.dataset.dsDot + .3) / n * (r.height - vh()); sc.scrollTo({top:y, behavior:'smooth'}); return; }
+    const a = e.target.closest('a[href^="#"]'); if(a && a.getAttribute('href').length > 1){ const t = root.querySelector(a.getAttribute('href').replace(/[^#\w-]/g, '')); if(t){ e.preventDefault(); const y = (win ? scrollY : scroller.scrollTop) + t.getBoundingClientRect().top - top0() - 70; sc.scrollTo({top:y, behavior:reduce ? 'auto' : 'smooth'}); } else e.preventDefault(); }
+  };
+  const onSubmit = e => { const f = e.target.closest('[data-form]'); if(!f) return; e.preventDefault(); let m = f.parentNode.querySelector('.jf-ok'); if(!m){ m = document.createElement('p'); m.className = 'jf-ok'; f.after(m); } m.textContent = 'Thanks, you are on the list. (Demo: nothing was sent.)'; f.reset(); };
+  root.addEventListener('click', onClick); root.addEventListener('submit', onSubmit);
+  frame(); setTimeout(frame, 300);
+  return () => { sc.removeEventListener('scroll', req); removeEventListener('resize', onRes); root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); };
+}
+
+/* ---------- Templates: whole pages to start from (Canva-style) ---------- */
+const S = (type, over={}, elements=[]) => ({id:uid('s'), type, props:Object.assign(clone(SECTIONS[type].props), over), anim:'none', elements});
+let zc = 1; const E = (kind, x, y, over={}, anim) => ({id:uid('e'), kind, x, y, w:over.w||ELEMENTS[kind].w, h:over.h||ELEMENTS[kind].h, z:zc++, props:Object.assign(clone(ELEMENTS[kind].props), over.p||{}), anim:anim||{type:'none'}});
+const TEMPLATES = {
+  ridanza:{name:'Ride app launch', desc:'The full Ridanza landing page: depth hero, scroll scenes, 3D phone tour, features, FAQ', theme:'night', font:'ridanza',
+    build:()=>[S('nav'),S('heroSplit'),S('depthStage'),S('phoneTour'),Object.assign(S('tiles'),{anchor:'features'}),S('stats'),Object.assign(S('splitCards'),{anchor:'safety'}),S('quotes'),Object.assign(S('join'),{anchor:'join'}),Object.assign(S('faq'),{anchor:'faq'}),S('finalCta'),S('footer')]},
+  product:{name:'Product page', desc:'Layered parallax hero, product view, carousel, sign-up', theme:'ember', font:'archivo',
+    build:()=>[S('nav',{links:[{label:'Product',href:'#product'},{label:'Gallery',href:'#gallery'},{label:'FAQ',href:'#faq'}],cta:'Buy now',ctaHref:'#product'}),S('heroLayers'),Object.assign(S('product'),{anchor:'product'}),Object.assign(S('carousel'),{anchor:'gallery'}),S('photoTiles'),Object.assign(S('faq'),{anchor:'faq'}),S('footer')]},
+  club:{name:'Riding club', desc:'Light and simple: free-form intro canvas, photo tiles, sign-up', theme:'glacier', font:'grotesk',
+    build:()=>[S('nav',{logo:'Valley Riders',links:[{label:'Rides',href:'#rides'},{label:'Join',href:'#join'}],cta:'Join the club',ctaHref:'#join'}),
+      S('blank',{height:620,color:'bg'},[E('heading',60,120,{w:620,p:{text:'Sunday rides, every week',fs:84}},{type:'rise'}),E('text',60,330,{w:480,p:{text:'A small club for people who like the long way round. Meet at 8, coffee at 10, home by lunch.',fs:20}},{type:'rise',delay:.1}),E('button',60,450,{p:{text:'See the next ride',href:'#rides'}},{type:'rise',delay:.2}),E('shape',700,70,{w:440,h:480,p:{fill:'accent',radius:200}}),E('depth',760,40,{w:330,h:520,p:{word:'Ride'}},{type:'zoom'}),E('badge',650,470,{w:250,p:{text:'Next ride · Sunday 8:00'}},{type:'pop',delay:.3})]),
+      Object.assign(S('photoTiles',{kicker:'Rides',title:'Where we go'}),{anchor:'rides'}),Object.assign(S('join',{title:'Join the club',text:'Get the Sunday route by email on Friday night.'}),{anchor:'join'}),S('footer',{logo:'Valley Riders',fine:'Sample club. Footer links are placeholders.'})]},
+  blank:{name:'Blank page', desc:'Navigation, one empty canvas and a footer', theme:'paper', font:'grotesk',
+    build:()=>[S('nav',{logo:'My site',links:[{label:'About',href:'#'},{label:'Contact',href:'#'}],cta:'Contact'}),S('blank',{height:600,color:'bg'}),S('footer',{logo:'My site',fine:'© My site'})]},
+};
+
+function blankSite(tpl='ridanza'){
+  const t = TEMPLATES[tpl];
+  return {version:1, name:'My Ridanza site', theme:Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:14}), uploads:[],
+    pages:[{id:uid('p'), title:'Home', slug:'index', sections:t.build()}]};
+}
+
+function exportHTML(site, page, opts={}){
+  const css = SITE_CSS + (opts.extraCss||'');
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(page.title === 'Home' ? site.name : page.title + ' · ' + site.name)}</title>
+${fontLinks(site)}<style>${css}
+html,body{margin:0;background:${esc(site.theme.bg)}}</style></head>
+<body><div class="site" style="${themeVars(site.theme)}">${renderPage(site, page, {})}</div>
+<script>${RUNTIME.toString()}
+RUNTIME(document.querySelector('.site'), window);</script></body></html>`;
+}

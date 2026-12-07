@@ -1,0 +1,49 @@
+# Ridanza Site Creator (prototype)
+
+A no-code, no-AI, drag-and-drop website builder whose building blocks come from the
+`ridanza-premium-landing-v0.4.12.zip` page. Open `index.html` from a local web server
+(for example `python3 -m http.server`) or use the published preview.
+
+## What you can do
+
+- **Start from a template**: Ride app launch (the full Ridanza page), Product page, Riding club, Blank page.
+  "Use for this page" replaces the page; "Add its sections" appends them.
+- **Drag sections** (17 of them) from the Sections drawer to a blue drop line between sections, or click to add below the selection.
+- **Drag elements** (heading, paragraph, button, status chip, image, phone mockup, depth photo, shape, icon, line)
+  onto any section and place them freely. They snap to the centre and to each other's edges (hold Shift to stop snapping).
+  Corner handles resize; on text they scale the font.
+- **Double-click any text** on the page to type over it. Enter saves, Esc cancels.
+- **Drop a photo** from the Photos drawer onto any picture to swap it, onto an image element to replace it,
+  or onto empty space to add it. Upload your own images (kept in this browser, shrunk to 1600 px).
+- **Inspector** (right): every field of the selected section, list items (scenes, steps, tiles, questions)
+  with add, remove and reorder; for elements: text, size, font, align, colour, link, corners, opacity,
+  animation (fade, rise, zoom, pop, slide, parallax) and exact position.
+- **Theme**: four palettes, every colour editable, four font pairs, corner radius.
+- **Pages**: add, duplicate, rename, delete. **Layers** lists sections and their elements.
+- **Desktop / Phone** canvas, zoom, undo and redo (80 steps), autosave to this browser.
+- **Preview** plays the scroll scenes; **Export** gives one HTML file per page (images packed in),
+  copyable HTML, and a site JSON you can save and reopen.
+
+## How it is built
+
+| File | What it holds |
+|---|---|
+| `lib.js` | Assets, themes, fonts, the section and element catalogue with their renderers, the site CSS, the scroll runtime, templates and `exportHTML()` |
+| `app.js` | The editor: canvas, overlay handles, library drag and drop, inline editing, inspector, history, preview, export |
+| `index.html` | Editor shell and its CSS |
+| `img/`, `fonts/` | Ridanza pack images and the Anton and Inter fonts (OFL) |
+
+A site is one JSON document: `site → pages[] → sections[] → elements[]`. Sections use the same
+`{id, type, props}` shape as `web-stacker-schema/types.ts`, plus `elements` and `anim`.
+Free elements live on a 1200 px grid inside their section and scale with it through container
+query units; below 700 px they stack in reading order (top to bottom), like Canva's "resize for mobile".
+The same `RUNTIME()` function drives the preview and the exported page: pinned depth scenes
+(title between the photo and the rider cut-out), the 3D phone tour, parallax, entrance animations,
+count-up stats, carousel arrows, product thumbnails, nav progress bar and the demo form.
+
+## Licences
+
+- Ridanza photos, app screens and cut-outs: "all rights reserved by their owner, included only as an
+  example; replace before publishing" (pack licence). Fine for this private prototype; swap them before any public site.
+- Overlay code and markup: MIT. Fonts: SIL OFL 1.1. Copy text: CC0.
+- The builder code here is new; it reimplements the Ridanza scroll effects rather than shipping `v2t-*.js`.

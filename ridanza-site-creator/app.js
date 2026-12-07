@@ -1,0 +1,549 @@
+/* Ridanza Site Creator: the editor. Drag-and-drop, no code. Depends on lib.js. */
+{
+'use strict';
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const KEY = 'rsc-site-v1';
+const TEXTY = ['heading','text','button','badge'];
+
+{ const st = document.createElement('style'); st.textContent = SITE_CSS; document.head.prepend(st); }
+
+/* ---------- state ---------- */
+let site; try { site = JSON.parse(localStorage.getItem(KEY)); } catch(e) { site = null; }
+if(!site || site.version !== 1 || !site.pages) site = blankSite('ridanza');
+let pageId = site.pages[0].id;
+let sel = null;                 // {sid} or {sid, eid}
+let view = 'desktop';
+let zoom = 'fit', scale = 1;
+let tab = 'sections';
+let focusField = null;
+const slides = {};              // which scene is shown in the editor, per section
+const undoS = [], redoS = [];
+let editing = null;             // element being edited inline
+
+const page = () => site.pages.find(p => p.id === pageId) || site.pages[0];
+const secById = id => page().sections.find(s => s.id === id);
+const elById = (sid, eid) => (secById(sid)?.elements || []).find(e => e.id === eid);
+const getPath = (o, path) => path.split('.').reduce((a, k) => a == null ? a : a[k], o);
+const setPath = (o, path, v) => { const ks = path.split('.'); const last = ks.pop(); const t = ks.reduce((a, k) => a[k], o); t[last] = v; };
+
+/* ---------- history and saving ---------- */
+function snap(){ undoS.push(JSON.stringify(site)); if(undoS.length > 80) undoS.shift(); redoS.length = 0; updUndo(); }
+function restore(from, to){ if(!from.length) return; to.push(JSON.stringify(site)); site = JSON.parse(from.pop()); if(!site.pages.find(p => p.id === pageId)) pageId = site.pages[0].id; if(sel && !secById(sel.sid)) sel = null; if(sel && sel.eid && !elById(sel.sid, sel.eid)) sel = {sid:sel.sid}; renderAll(); save(); updUndo(); }
+function updUndo(){ $('#undo').disabled = !undoS.length; $('#redo').disabled = !redoS.length; }
+let saveT;
+function save(){ clearTimeout(saveT); $('#saved').textContent = 'Saving…'; saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(site)); $('#saved').textContent = 'Saved in this browser'; } catch(e) { $('#saved').textContent = 'Not saved: browser storage is full or off. Export JSON to keep your work.'; } }, 400); }
+function change(fn, opts={}){ if(!opts.noSnap) snap(); fn(); save(); if(opts.canvasOnly) renderCanvas(); else renderAll(); }
+function toast(msg){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2600); }
+
+/* ---------- rendering ---------- */
+function applyTheme(el){ el.setAttribute('style', themeVars(site.theme)); const f = FONTS[site.theme.font]; $('#gf').href = f && f.g ? `https://fonts.googleapis.com/css2?family=${f.g}&display=swap` : ''; }
+function renderAll(){ renderTop(); renderCanvas(); renderDrawer(); renderInsp(); }
+function renderTop(){
+  $('#siteName').value = site.name;
+  $('#pageSel').innerHTML = site.pages.map(p => `<option value="${p.id}"${p.id === pageId ? ' selected' : ''}>${esc(p.title)}</option>`).join('');
+  $('#vD').setAttribute('aria-pressed', view === 'desktop'); $('#vM').setAttribute('aria-pressed', view === 'mobile');
+}
+const frame = $('#frame'), fwrap = $('#fwrap'), ov = $('#ov'), stage = $('#stage');
+function renderCanvas(){
+  if(editing) return;
+  applyTheme(frame); frame.style.width = (view === 'desktop' ? 1200 : 390) + 'px';
+  frame.classList.toggle('mob', view === 'mobile');
+  frame.innerHTML = renderPage(site, page(), {slides}) || '';
+  if(!page().sections.length) frame.innerHTML = `<div style="padding:120px 40px;text-align:center;color:var(--muted)"><h2 class="h2">An empty page</h2><p>Drag a section from the left, or pick a template.</p></div>`;
+  layout();
+}
+function layout(){
+  const fw = view === 'desktop' ? 1200 : 390; const avail = stage.clientWidth - 64;
+  scale = zoom === 'fit' ? Math.min(1, avail / fw) : zoom;
+  frame.style.transform = `scale(${scale})`;
+  fwrap.style.width = fw * scale + 'px'; fwrap.style.height = frame.offsetHeight * scale + 'px';
+  $('#zLbl').textContent = Math.round(scale * 100) + '%';
+  drawOv();
+}
+new ResizeObserver(() => { if(!editing) layout(); }).observe(frame);
+new ResizeObserver(() => layout()).observe(stage);
+
+/* overlay: selection boxes, handles, toolbars, guides */
+let hoverSid = null, guides = [], dropUI = null;
+function rel(node){ const r = node.getBoundingClientRect(), w = fwrap.getBoundingClientRect(); return {x:r.left - w.left, y:r.top - w.top, w:r.width, h:r.height}; }
+function drawOv(){
+  let h = '';
+  if(hoverSid && (!sel || sel.sid !== hoverSid || sel.eid)){ const n = frame.querySelector(`[data-sid="${hoverSid}"]`); if(n){ const r = rel(n); h += `<div class="box hov" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`; } }
+  if(sel){
+    const sn = frame.querySelector(`[data-sid="${sel.sid}"]`);
+    if(sn && !sel.eid){ const r = rel(sn), s = secById(sel.sid), d = SECTIONS[s.type]; const idx = page().sections.indexOf(s);
+      h += `<div class="box sec" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(d.name)}</b><button data-act="up" title="Move up" ${idx ? '' : 'disabled'}>↑</button><button data-act="down" title="Move down">↓</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`; }
+    if(sel.eid){ const en = frame.querySelector(`[data-eid="${sel.eid}"]`); if(en){ const r = rel(en), el = elById(sel.sid, sel.eid);
+      h += `<div class="box" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(ELEMENTS[el.kind].name)}</b><button data-act="front" title="Bring forward">Up</button><button data-act="back" title="Send backward">Down</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`;
+      if(view === 'desktop'){ const hs = TEXTY.includes(el.kind) ? ['w','e','nw','ne','sw','se'] : ['n','s','w','e','nw','ne','sw','se'];
+        const pos = {n:[.5,0],s:[.5,1],w:[0,.5],e:[1,.5],nw:[0,0],ne:[1,0],sw:[0,1],se:[1,1]};
+        for(const k of hs) h += `<i class="h" data-h="${k}" style="left:${r.x + r.w * pos[k][0]}px;top:${r.y + r.h * pos[k][1]}px;cursor:${k}-resize"></i>`; } } }
+  }
+  for(const g of guides) h += g;
+  if(dropUI) h += dropUI;
+  ov.innerHTML = h;
+}
+
+/* ---------- left rail and drawer ---------- */
+const TABS = [
+  ['templates','Templates','<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>'],
+  ['sections','Sections','<rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="18" height="9" rx="1.5"/>'],
+  ['elements','Elements','<circle cx="8" cy="8" r="4.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M15 3h6v6"/>'],
+  ['photos','Photos','<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 18 6-5 4 3 3-2 5 4"/>'],
+  ['theme','Theme','<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2"/>'],
+  ['layers','Layers','<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>'],
+];
+function renderRail(){
+  $('#rail').innerHTML = TABS.map(([k, l, p]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>${l}</button>`).join('') +
+    `<button role="tab" data-tab="props" class="mobonly" aria-selected="false" style="display:none">Edit</button>`;
+}
+function thumbSite(html){ return `<div class="site" style="${themeVars(site.theme)}">${html}</div>`; }
+function renderDrawer(){
+  const d = $('#drawer'); let h = '';
+  if(tab === 'templates'){
+    h = `<h3 class="pt">Templates</h3><p class="sub">A whole page to start from. Every part stays editable.</p><div class="lib">` +
+      Object.entries(TEMPLATES).map(([k, t]) => { const tmp = Object.assign(clone(site), {theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:14})}); const secs = t.build().slice(0, 3);
+        return `<div class="card" data-tpl="${k}" style="cursor:default"><div class="th"><div class="site" style="${themeVars(tmp.theme)}">${secs.map(s => renderSection(s, tmp)).join('')}</div></div><div class="meta"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="acts" style="margin:8px 0 0"><button class="btn2 sm pri" data-usetpl="${k}">Use for this page</button><button class="btn2 sm" data-addtpl="${k}">Add its sections</button></div></div></div>`; }).join('') + `</div>`;
+  }
+  if(tab === 'sections'){
+    const groups = {}; for(const [k, s] of Object.entries(SECTIONS)) (groups[s.group] = groups[s.group] || []).push([k, s]);
+    h = `<h3 class="pt">Sections</h3><p class="sub">Drag onto the page, or click to add below the selected section.</p>` +
+      Object.entries(groups).map(([g, items]) => `<p class="grp">${esc(g)}</p><div class="lib">` + items.map(([k, s]) => { const demo = {id:'demo', type:k, props:clone(s.props), elements:[]};
+        return `<div class="card" data-lib="section" data-type="${k}" tabindex="0"><div class="th">${thumbSite(renderSection(demo, site))}</div><div class="meta"><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></div></div>`; }).join('') + `</div>`).join('');
+  }
+  if(tab === 'elements'){
+    const g = {heading:'<span class="g" style="font:400 26px Anton,Impact">Aa</span>', text:'<span class="g">¶ Text</span>', button:'<span class="g" style="background:#a6d83a;color:#10140a;border-radius:99px;padding:4px 12px">Button</span>', badge:'<span class="g">● Chip</span>', image:'<span class="g">▣</span>', phone:'<span class="g" style="border:2px solid;border-radius:6px;width:18px;height:30px;display:block"></span>', depth:'<span class="g" style="font:400 18px Anton">DEPTH</span>', shape:'<span class="g" style="width:30px;height:30px;border-radius:8px;background:currentColor;display:block"></span>', icon:'<span class="g">★</span>', divider:'<span class="g" style="width:44px;height:3px;background:currentColor;display:block"></span>'};
+    h = `<h3 class="pt">Elements</h3><p class="sub">Drop anywhere on any section. They snap to the centre and to each other, and stack neatly on phones.</p><div class="eg">` +
+      Object.entries(ELEMENTS).map(([k, e]) => `<div class="et" data-lib="element" data-type="${k}" tabindex="0">${g[k]}<span>${esc(e.name)}</span></div>`).join('') + `</div>
+      <p class="grp">Icons</p><div class="eg" style="grid-template-columns:repeat(5,1fr)">${Object.keys(ICONS).map(k => `<div class="et" style="height:48px" data-lib="element" data-type="icon" data-icon="${k}" title="${k}">${icon(k, 20)}</div>`).join('')}</div>`;
+  }
+  if(tab === 'photos'){
+    h = `<h3 class="pt">Photos</h3><p class="sub">Drag a photo onto any picture to swap it, or onto empty space to add it.</p>
+      <label class="drop" id="dropZone" tabindex="0">Upload your images<br><small>PNG, JPG, WebP or GIF. Kept in this browser.</small></label>
+      ${site.uploads.length ? `<p class="grp">Your uploads</p><div class="imgs">${site.uploads.map(u => `<button class="im" data-lib="image" data-ref="up:${u.id}" style="background-image:url('${u.src}')" title="${esc(u.label)}"></button>`).join('')}</div>` : ''}
+      <p class="grp">Ridanza pack</p><div class="imgs">${Object.entries(A).map(([k, x]) => `<button class="im" data-lib="image" data-ref="asset:${k}" style="background-image:url('${IMG + x.f}.webp')" title="${esc(x.l)}"></button>`).join('')}</div>
+      <p class="sub" style="margin-top:12px">Pack photos and app screens belong to the Ridanza owner. Swap in your own before publishing.</p>`;
+  }
+  if(tab === 'theme'){
+    const t = site.theme;
+    h = `<h3 class="pt">Theme</h3><p class="sub">Colours, fonts and corners for the whole site.</p><div class="pal">` +
+      Object.entries(THEMES).map(([k, x]) => `<button data-theme="${k}" aria-pressed="${t.key === k}"><span class="sw">${['bg','surface','text','accent'].map(c => `<i style="background:${x[c]}"></i>`).join('')}</span>${esc(x.name)}</button>`).join('') + `</div>
+      <p class="grp">Colours</p>${['bg','surface','tile','text','muted','accent','accentText','line'].map(c => `<div class="f" style="grid-template-columns:1fr auto;align-items:center"><label for="tc-${c}">${({bg:'Background',surface:'Surface',tile:'Tile',text:'Text',muted:'Soft text',accent:'Accent',accentText:'Text on accent',line:'Lines'})[c]}</label><input type="color" id="tc-${c}" data-tc="${c}" value="${t[c]}"></div>`).join('')}
+      <p class="grp">Fonts</p><div class="f"><select id="fontSel">${Object.entries(FONTS).map(([k, f]) => `<option value="${k}"${t.font === k ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
+      <div class="f"><label for="rad">Corner radius: ${t.radius}px</label><input type="range" id="rad" min="0" max="32" value="${t.radius}"></div>`;
+  }
+  if(tab === 'layers'){
+    h = `<h3 class="pt">Layers</h3><p class="sub">Every section on this page, top to bottom, with its free elements.</p>` + page().sections.map((s, i) => {
+      const on = sel && sel.sid === s.id && !sel.eid;
+      return `<div class="layer${on ? ' on' : ''}" data-ls="${s.id}"><span>${i + 1}. ${esc(SECTIONS[s.type].name)}</span><button data-lmove="${s.id}:-1" aria-label="Move up">↑</button><button data-lmove="${s.id}:1" aria-label="Move down">↓</button></div>` +
+        (s.elements || []).slice().sort((a, b) => (b.z || 1) - (a.z || 1)).map(e => `<div class="layer child${sel && sel.eid === e.id ? ' on' : ''}" data-ls="${s.id}" data-le="${e.id}"><span>${esc(ELEMENTS[e.kind].name)}${e.props.text ? ': ' + esc(String(e.props.text).slice(0, 24)) : ''}</span></div>`).join(''); }).join('');
+  }
+  d.innerHTML = h;
+}
+
+/* ---------- inspector ---------- */
+const SWATCH = ['text','muted','accent','bg','surface','tile','line'];
+function colorField(path, val, label){
+  return `<div class="f"><span>${label}</span><div class="cols">${SWATCH.map(c => `<button data-color="${path}" data-v="${c}" title="${c}" aria-pressed="${val === c}" style="background:${site.theme[c]}"></button>`).join('')}<input type="color" data-colorc="${path}" value="${/^#/.test(val) ? val : '#ffffff'}" title="Custom colour"></div></div>`;
+}
+function imgField(path, val, label){
+  return `<div class="f"><span>${label}</span><div class="imgf${focusField === path ? ' flash' : ''}" data-imgf="${path}"><span class="pv" style="background-image:url('${esc(src(val, site))}')"></span><button class="btn2 sm" data-pick="${path}">Change</button>${val ? `<button class="btn2 sm" data-clear="${path}">Remove</button>` : ''}</div></div>`;
+}
+function fieldHTML(f, base, v){
+  const path = base + f.k, id = 'f_' + path.replace(/\W/g, '_');
+  if(f.t === 'img') return imgField(path, v, esc(f.l));
+  if(f.t === 'area') return `<div class="f"><label for="${id}">${esc(f.l)}</label><textarea id="${id}" data-path="${path}">${esc(v)}</textarea></div>`;
+  if(f.t === 'num') return `<div class="f"><label for="${id}">${esc(f.l)}</label><input type="number" id="${id}" data-path="${path}" data-num value="${esc(v)}" step="${f.step || 1}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''}></div>`;
+  if(f.t === 'bool') return `<div class="f"><label><input type="checkbox" data-path="${path}" data-bool ${v ? 'checked' : ''}> ${esc(f.l)}</label></div>`;
+  if(f.t === 'select') return `<div class="f"><label for="${id}">${esc(f.l)}</label><select id="${id}" data-path="${path}">${f.opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+  if(f.t === 'list'){
+    const showable = ['depthStage','phoneTour'].includes(secById(sel.sid).type);
+    return `<p class="grp">${esc(f.l)}</p>` + v.map((it, i) => `<details class="li"${(focusField || '').startsWith(path + '.' + i + '.') ? ' open' : ''}><summary><span>${esc(it.title || it.label || it.q || it.cap || it.num || ('Item ' + (i + 1)))}</span>${showable ? `<button data-show="${i}" title="Show this one in the editor">Show</button>` : ''}<button data-lm="${path}:${i}:-1" aria-label="Move up">↑</button><button data-lm="${path}:${i}:1" aria-label="Move down">↓</button><button data-ld="${path}:${i}" aria-label="Remove">✕</button></summary><div class="lb">${f.of.map(sf => fieldHTML(sf, path + '.' + i + '.', it[sf.k])).join('')}</div></details>`).join('') + `<button class="btn2 sm" data-la="${path}">+ Add ${esc(f.l.toLowerCase().replace(/s(,.*)?$/, ''))}</button><hr>`;
+  }
+  return `<div class="f"><label for="${id}">${esc(f.l)}</label><input type="text" id="${id}" data-path="${path}" value="${esc(v)}"></div>`;
+}
+function renderInsp(){
+  const i = $('#insp'); let h = '';
+  if(!sel){
+    const p = page();
+    h = `<h3 class="pt">Page</h3><p class="sub">Select anything on the page to edit it here.</p>
+      <div class="f"><label for="pTitle">Page name</label><input type="text" id="pTitle" value="${esc(p.title)}"></div>
+      <div class="f"><label for="pSlug">File name when exported</label><input type="text" id="pSlug" value="${esc(p.slug)}"></div>
+      <div class="acts"><button class="btn2 sm" id="dupPage">Duplicate page</button>${site.pages.length > 1 ? '<button class="btn2 sm danger" id="delPage">Delete page</button>' : ''}</div><hr>
+      <p class="sub"><b>How it works.</b> A site is pages; a page is a stack of sections; any section can also hold free elements you place by hand. Templates fill a page with sections. On phones, sections reflow and free elements stack in reading order.</p>
+      <p class="sub">Shortcuts: Delete removes, arrows nudge (Shift for 10px), Ctrl+D duplicates, Ctrl+Z undoes, Esc deselects.</p>`;
+  } else if(!sel.eid){
+    const s = secById(sel.sid), d = SECTIONS[s.type];
+    h = `<h3 class="pt">${esc(d.name)}</h3><p class="sub">${esc(d.desc)}</p>
+      <div class="acts"><button class="btn2 sm" data-act="up">Move up</button><button class="btn2 sm" data-act="down">Move down</button><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>
+      ${d.fields.map(f => fieldHTML(f, 'props.', s.props[f.k])).join('')}
+      <div class="row2"><div class="f"><label for="sAnchor">Link name (#)</label><input type="text" id="sAnchor" value="${esc(s.anchor || '')}" placeholder="${s.id}"></div>
+      <div class="f"><label for="sAnim">Section entrance</label><select id="sAnim">${['none','fade up'].map(o => `<option${(s.anim === 'rise' ? 'fade up' : 'none') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div></div>`;
+  } else {
+    const e = elById(sel.sid, sel.eid), p = e.props, an = e.anim || {type:'none'};
+    h = `<h3 class="pt">${esc(ELEMENTS[e.kind].name)}</h3><p class="sub">Drag to move, pull the handles to resize. ${TEXTY.includes(e.kind) ? 'Double-click to type.' : ''}</p>`;
+    if('text' in p) h += `<div class="f"><label for="eText">Text</label><textarea id="eText" data-path="props.text" style="min-height:56px">${esc(p.text)}</textarea></div>`;
+    if('word' in p) h += `<div class="f"><label for="eWord">Word behind the subject</label><input type="text" id="eWord" data-path="props.word" value="${esc(p.word)}"></div>`;
+    if('fs' in p) h += `<div class="f"><label for="eFs">Size: ${p.fs}px</label><input type="range" id="eFs" min="10" max="220" data-path="props.fs" data-num value="${p.fs}"></div>`;
+    if('font' in p) h += `<div class="f"><span>Font</span><div class="seg">${['display','body'].map(o => `<button data-set="props.font" data-v="${o}" aria-pressed="${p.font === o}">${o === 'display' ? 'Headline' : 'Body'}</button>`).join('')}</div></div>`;
+    if('align' in p) h += `<div class="f"><span>Align</span><div class="seg">${['left','center','right'].map(o => `<button data-set="props.align" data-v="${o}" aria-pressed="${p.align === o}">${o}</button>`).join('')}</div></div>`;
+    if('color' in p) h += colorField('props.color', p.color, e.kind === 'icon' ? 'Colour' : 'Text colour');
+    if('fill' in p) h += colorField('props.fill', p.fill, 'Fill');
+    if('style' in p) h += `<div class="f"><span>Style</span><div class="seg">${['solid','ghost'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
+    if('href' in p) h += `<div class="f"><label for="eHref">Link (#section, page.html or https://)</label><input type="text" id="eHref" data-path="props.href" value="${esc(p.href)}"></div>`;
+    if('src' in p) h += imgField('props.src', p.src, e.kind === 'phone' ? 'Screen' : 'Image');
+    if('plate' in p) h += imgField('props.plate', p.plate, 'Photo') + imgField('props.cut', p.cut, 'Cut-out in front of the word');
+    if('fit' in p) h += `<div class="f"><span>Fit</span><div class="seg">${['cover','contain'].map(o => `<button data-set="props.fit" data-v="${o}" aria-pressed="${p.fit === o}">${o === 'cover' ? 'Fill box' : 'Whole image'}</button>`).join('')}</div></div>`;
+    if('shape' in p) h += `<div class="f"><span>Shape</span><div class="seg">${['rect','circle'].map(o => `<button data-set="props.shape" data-v="${o}" aria-pressed="${p.shape === o}">${o === 'rect' ? 'Rectangle' : 'Circle'}</button>`).join('')}</div></div>`;
+    if('radius' in p) h += `<div class="f"><label for="eRad">Corners: ${p.radius}px</label><input type="range" id="eRad" min="0" max="240" data-path="props.radius" data-num value="${p.radius}"></div>`;
+    if('icon' in p) h += `<div class="f"><label for="eIcon">Icon</label><select id="eIcon" data-path="props.icon">${Object.keys(ICONS).map(k => `<option${k === p.icon ? ' selected' : ''}>${k}</option>`).join('')}</select></div>`;
+    h += `<div class="f"><label for="eOp">Opacity: ${Math.round((p.opacity == null ? 1 : p.opacity) * 100)}%</label><input type="range" id="eOp" min="0.1" max="1" step="0.05" data-path="props.opacity" data-num value="${p.opacity == null ? 1 : p.opacity}"></div>
+      <p class="grp">Animation</p><div class="f"><select id="eAnim">${[['none','None'],['fade','Fade in'],['rise','Rise in'],['zoom','Zoom in'],['pop','Pop in'],['slide','Slide in from left'],['parallax','Parallax while scrolling']].map(([k, l]) => `<option value="${k}"${an.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${an.type === 'parallax' ? `<div class="f"><label for="eSp">Speed: ${an.speed || .1}</label><input type="range" id="eSp" min="-0.4" max="0.4" step="0.02" data-path="anim.speed" data-num value="${an.speed || .1}"></div>` : an.type !== 'none' ? `<div class="f"><label for="eDl">Delay: ${an.delay || 0}s</label><input type="range" id="eDl" min="0" max="1.2" step="0.1" data-path="anim.delay" data-num value="${an.delay || 0}"></div>` : ''}
+      <p class="grp">Position on a 1200px-wide page</p><div class="row4">${['x','y','w','h'].filter(k => k !== 'h' || !TEXTY.includes(e.kind)).map(k => `<label class="f"><span>${k.toUpperCase()}</span><input type="number" data-path="${k}" data-num value="${Math.round(e[k] || 0)}"></label>`).join('')}</div>
+      <div class="acts"><button class="btn2 sm" data-act="front">Bring forward</button><button class="btn2 sm" data-act="back">Send backward</button><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>`;
+  }
+  i.innerHTML = h;
+  if(focusField){ const f = i.querySelector(`[data-imgf="${focusField}"]`); if(f) f.scrollIntoView({block:'center'}); }
+}
+function selTarget(){ if(!sel) return null; return sel.eid ? elById(sel.sid, sel.eid) : secById(sel.sid); }
+
+/* ---------- actions ---------- */
+function select(s){ sel = s; focusField = null; if(editing) endEdit(); drawOv(); renderInsp(); if(tab === 'layers') renderDrawer(); openSheet('insp', !!s); }
+function act(kind){
+  if(!sel) return; const secs = page().sections;
+  if(sel.eid){
+    const s = secById(sel.sid), e = elById(sel.sid, sel.eid);
+    if(kind === 'del') change(() => { s.elements = s.elements.filter(x => x !== e); sel = {sid:s.id}; });
+    if(kind === 'dup') change(() => { const c = clone(e); c.id = uid('e'); c.x += 24; c.y += 24; c.z = maxZ(s) + 1; s.elements.push(c); sel = {sid:s.id, eid:c.id}; });
+    if(kind === 'front') change(() => { e.z = (e.z || 1) + 1; });
+    if(kind === 'back') change(() => { e.z = Math.max(0, (e.z || 1) - 1); });
+    return;
+  }
+  const i = secs.findIndex(x => x.id === sel.sid);
+  if(kind === 'up' && i > 0) change(() => { [secs[i - 1], secs[i]] = [secs[i], secs[i - 1]]; });
+  if(kind === 'down' && i < secs.length - 1) change(() => { [secs[i + 1], secs[i]] = [secs[i], secs[i + 1]]; });
+  if(kind === 'dup') change(() => { const c = clone(secs[i]); c.id = uid('s'); c.anchor = ''; (c.elements || []).forEach(e => e.id = uid('e')); secs.splice(i + 1, 0, c); sel = {sid:c.id}; });
+  if(kind === 'del') change(() => { secs.splice(i, 1); sel = null; });
+  requestAnimationFrame(() => { const n = sel && frame.querySelector(`[data-sid="${sel.sid}"]`); if(n && (kind === 'up' || kind === 'down' || kind === 'dup')) n.scrollIntoView({block:'nearest', behavior:'smooth'}); });
+}
+const maxZ = s => Math.max(0, ...(s.elements || []).map(e => e.z || 1));
+function addSection(type, index){
+  const s = {id:uid('s'), type, props:clone(SECTIONS[type].props), anim:'none', elements:[]};
+  const secs = page().sections; if(index == null){ const i = sel ? secs.findIndex(x => x.id === sel.sid) : -1; index = i >= 0 ? i + 1 : secs.length; }
+  change(() => { secs.splice(index, 0, s); sel = {sid:s.id}; });
+  requestAnimationFrame(() => frame.querySelector(`[data-sid="${s.id}"]`)?.scrollIntoView({block:'center', behavior:'smooth'}));
+  toast(`${SECTIONS[type].name} added`);
+}
+function addElement(kind, sid, x, y, extra={}){
+  const secs = page().sections; if(!secs.length){ addSection('blank'); sid = page().sections[0].id; }
+  if(!sid){ sid = sel ? sel.sid : visibleSection(); }
+  const s = secById(sid), def = ELEMENTS[kind]; const sn = frame.querySelector(`[data-sid="${sid}"]`);
+  const w = def.w, hgt = def.h || 80; const secH = sn ? sn.offsetHeight * 1200 / frame.offsetWidth : 600;
+  if(x == null){ x = 600 - w / 2; y = Math.max(20, Math.min(secH - hgt - 20, secH / 2 - hgt / 2)); }
+  const e = {id:uid('e'), kind, x:Math.round(x), y:Math.round(y), w, h:def.h, z:maxZ(s) + 1, props:Object.assign(clone(def.props), extra), anim:{type:'none'}};
+  if(view === 'mobile') toast('Added. Switch to Desktop to place it freely; on phones elements stack.');
+  change(() => { (s.elements = s.elements || []).push(e); sel = {sid, eid:e.id}; });
+}
+function visibleSection(){
+  const mid = stage.getBoundingClientRect().top + stage.clientHeight / 2; let best = null, bd = 1e9;
+  for(const n of $$('.sec', frame)){ const r = n.getBoundingClientRect(); const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid)); if(d < bd){ bd = d; best = n.dataset.sid; } }
+  return best || page().sections[0].id;
+}
+
+/* ---------- pointer: select, move, resize on the canvas ---------- */
+let drag = null;
+frame.addEventListener('click', e => { if(!e.target.closest('[contenteditable]')) e.preventDefault(); });
+frame.addEventListener('submit', e => e.preventDefault());
+frame.addEventListener('pointerdown', e => {
+  if(e.button !== 0 || e.target.closest('[contenteditable]')) return;
+  const dot = e.target.closest('[data-ds-dot]'); const sn = e.target.closest('.sec'); if(!sn) { select(null); return; }
+  const sid = sn.dataset.sid;
+  if(dot){ slides[sid] = +dot.dataset.dsDot; renderCanvas(); select({sid}); return; }
+  const en = e.target.closest('.el');
+  if(en){ const eid = en.dataset.eid; if(!sel || sel.eid !== eid) select({sid, eid});
+    if(view !== 'desktop') return; const el = elById(sid, eid);
+    drag = {mode:'move', sid, eid, sx:e.clientX, sy:e.clientY, ox:el.x, oy:el.y, before:JSON.stringify(site), moved:false, node:en}; frame.setPointerCapture(e.pointerId); e.preventDefault(); return; }
+  const im = e.target.closest('[data-img]');
+  if(!sel || sel.sid !== sid || sel.eid) select({sid});
+  if(im){ focusField = 'props.' + im.dataset.img; renderInsp(); }
+});
+ov.addEventListener('pointerdown', e => {
+  const hd = e.target.closest('[data-h]'); if(!hd || !sel || !sel.eid) return;
+  const el = elById(sel.sid, sel.eid), node = frame.querySelector(`[data-eid="${sel.eid}"]`);
+  drag = {mode:'resize', dir:hd.dataset.h, sid:sel.sid, eid:sel.eid, sx:e.clientX, sy:e.clientY, o:{x:el.x, y:el.y, w:el.w, h:el.h || node.offsetHeight * 1200 / frame.offsetWidth, fs:el.props.fs}, before:JSON.stringify(site), node};
+  ov.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
+});
+ov.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if(b) act(b.dataset.act); });
+function onMove(e){
+  if(!drag) return;
+  const unit = (view === 'desktop' ? 1 : 1200 / 390) / scale;
+  const dx = (e.clientX - drag.sx) * unit, dy = (e.clientY - drag.sy) * unit;
+  const el = elById(drag.sid, drag.eid); const s = secById(drag.sid); if(!el) return;
+  if(Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+  guides = [];
+  if(drag.mode === 'move'){
+    let x = drag.ox + dx, y = drag.oy + dy; const w = el.w, h = el.h || drag.node.offsetHeight;
+    const th = 6 / scale; const sn = frame.querySelector(`[data-sid="${drag.sid}"]`); const secH = sn.offsetHeight;
+    if(!e.shiftKey){
+      const xs = [[0, 0], [600, 600], [1200, 1200]], ys = [[secH / 2, secH / 2]];
+      for(const o of s.elements) if(o.id !== el.id){ const oh = o.h || frame.querySelector(`[data-eid="${o.id}"]`).offsetHeight; xs.push([o.x, o.x], [o.x + o.w, o.x + o.w], [o.x + o.w / 2, o.x + o.w / 2]); ys.push([o.y, o.y], [o.y + oh, o.y + oh], [o.y + oh / 2, o.y + oh / 2]); }
+      let gx = null, gy = null;
+      for(const [v] of xs){ for(const [off] of [[0], [w / 2], [w]]){ if(gx == null && Math.abs(x + off - v) < th){ x = v - off; gx = v; } } }
+      for(const [v] of ys){ for(const [off] of [[0], [h / 2], [h]]){ if(gy == null && Math.abs(y + off - v) < th){ y = v - off; gy = v; } } }
+      const sr = rel(sn);
+      if(gx != null) guides.push(`<div class="guide" style="left:${sr.x + gx * scale}px;top:${sr.y}px;width:1px;height:${sr.h}px"></div>`);
+      if(gy != null) guides.push(`<div class="guide" style="left:${sr.x}px;top:${sr.y + gy * scale}px;width:${sr.w}px;height:1px"></div>`);
+    }
+    el.x = Math.round(x); el.y = Math.round(y);
+    drag.node.style.setProperty('--x', el.x); drag.node.style.setProperty('--y', el.y);
+  } else {
+    const o = drag.o, d = drag.dir, texty = TEXTY.includes(el.kind);
+    let x = o.x, y = o.y, w = o.w, h = o.h;
+    if(d.includes('e')) w = o.w + dx; if(d.includes('w')){ w = o.w - dx; x = o.x + dx; }
+    if(d.includes('s')) h = o.h + dy; if(d.includes('n')){ h = o.h - dy; y = o.y + dy; }
+    w = Math.max(30, w); h = Math.max(4, h);
+    if(d.length === 2 && !texty && !e.shiftKey){ const r = o.w / o.h; if(Math.abs(dx) > Math.abs(dy)) h = w / r; else w = h * r; if(d.includes('w')) x = o.x + o.w - w; if(d.includes('n')) y = o.y + o.h - h; }
+    el.x = Math.round(x); el.y = Math.round(y); el.w = Math.round(w);
+    if(texty){ if(d.length === 2 && o.fs) el.props.fs = Math.max(8, Math.round(o.fs * w / o.w)); }
+    else el.h = Math.round(h);
+    const n = drag.node; n.style.setProperty('--x', el.x); n.style.setProperty('--y', el.y); n.style.setProperty('--w', el.w); if(el.h) n.style.setProperty('--h', el.h); if(el.props.fs) n.style.setProperty('--fs', el.props.fs);
+  }
+  drawOv();
+}
+function onUp(){
+  if(!drag) return; const d = drag; drag = null; guides = [];
+  if(d.moved){ undoS.push(d.before); redoS.length = 0; updUndo(); save(); renderInsp(); }
+  layout();
+}
+frame.addEventListener('pointermove', onMove); ov.addEventListener('pointermove', onMove);
+frame.addEventListener('pointerup', onUp); ov.addEventListener('pointerup', onUp);
+frame.addEventListener('pointercancel', onUp); ov.addEventListener('pointercancel', onUp);
+frame.addEventListener('pointerover', e => { const s = e.target.closest('.sec'); const id = s ? s.dataset.sid : null; if(id !== hoverSid){ hoverSid = id; if(!drag) drawOv(); } });
+frame.addEventListener('pointerleave', () => { hoverSid = null; if(!drag) drawOv(); });
+stage.addEventListener('pointerdown', e => { if(e.target === stage || e.target === fwrap) select(null); });
+
+/* inline text editing (double-click) */
+frame.addEventListener('dblclick', e => {
+  const t = e.target.closest('[data-f],[data-ef]'); if(!t) return;
+  const sn = t.closest('.sec'), en = t.closest('.el'); const sid = sn.dataset.sid, eid = en ? en.dataset.eid : null;
+  if(!sel || sel.sid !== sid || (sel.eid || null) !== eid) select(eid ? {sid, eid} : {sid});
+  editing = {node:t, sid, eid, path:t.dataset.f ? 'props.' + t.dataset.f : 'props.text', before:t.textContent};
+  try { t.contentEditable = 'plaintext-only'; } catch(_) { t.contentEditable = 'true'; }
+  if(t.contentEditable !== 'plaintext-only') t.contentEditable = 'true';
+  t.focus(); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  t.addEventListener('blur', endEdit, {once:true});
+  t.addEventListener('keydown', k => { if(k.key === 'Escape'){ t.textContent = editing.before; t.blur(); } if(k.key === 'Enter' && !k.shiftKey && !(editing.eid && editing.path === 'props.text' && elById(editing.sid, editing.eid).kind === 'text')){ k.preventDefault(); t.blur(); } });
+  t.addEventListener('input', () => layout());
+});
+function endEdit(){
+  if(!editing) return; const ed = editing; editing = null; ed.node.removeAttribute('contenteditable');
+  let v = ed.node.innerText.replace(/\n{3,}/g, '\n\n').trim(); if(ed.path.endsWith('.q')) v = v.replace(/^“|”$/g, '');
+  const target = ed.eid ? elById(ed.sid, ed.eid) : secById(ed.sid);
+  if(target && v !== String(getPath(target, ed.path))){ snap(); setPath(target, ed.path, v); save(); }
+  renderCanvas(); renderInsp();
+}
+
+/* ---------- drag from the library (sections, elements, photos) ---------- */
+let ldrag = null;
+document.addEventListener('pointerdown', e => {
+  const it = e.target.closest('[data-lib]'); if(!it || e.button !== 0) return;
+  ldrag = {kind:it.dataset.lib, type:it.dataset.type, ref:it.dataset.ref, icon:it.dataset.icon, sx:e.clientX, sy:e.clientY, started:false, label:it.dataset.lib === 'section' ? SECTIONS[it.dataset.type].name : it.dataset.lib === 'image' ? 'Photo' : ELEMENTS[it.dataset.type].name};
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => {
+  if(!ldrag) return;
+  if(!ldrag.started){ if(Math.hypot(e.clientX - ldrag.sx, e.clientY - ldrag.sy) < 5) return; ldrag.started = true; ldrag.g = document.createElement('div'); ldrag.g.className = 'dragGhost'; ldrag.g.textContent = ldrag.label; document.body.append(ldrag.g); openSheet('drawer', false); }
+  ldrag.g.style.left = e.clientX + 'px'; ldrag.g.style.top = e.clientY + 'px';
+  ldrag.target = dropTarget(e.clientX, e.clientY); drawOv();
+});
+document.addEventListener('pointerup', e => {
+  if(!ldrag) return; const d = ldrag; ldrag = null; dropUI = null; if(d.g) d.g.remove();
+  if(!d.started){ // a click adds it
+    if(d.kind === 'section') addSection(d.type);
+    else if(d.kind === 'element') addElement(d.type, null, null, null, d.icon ? {icon:d.icon} : {});
+    else if(d.kind === 'image'){ const t = sel && sel.eid && elById(sel.sid, sel.eid); if(t && ('src' in t.props)) change(() => t.props.src = d.ref); else addElement('image', null, null, null, {src:d.ref}); }
+    drawOv(); return;
+  }
+  const t = d.target; drawOv(); if(!t) return;
+  if(t.type === 'section') addSection(d.type, t.index);
+  else if(t.type === 'slot') change(() => { const s = secById(t.sid); setPath(s, 'props.' + t.path, d.ref); sel = {sid:s.id}; focusField = 'props.' + t.path; });
+  else if(t.type === 'elimg') change(() => { const el = elById(t.sid, t.eid); if('src' in el.props) el.props.src = d.ref; else el.props.plate = d.ref; sel = {sid:t.sid, eid:t.eid}; });
+  else if(t.type === 'place'){ const k = d.kind === 'image' ? 'image' : d.type; const def = ELEMENTS[k]; addElement(k, t.sid, t.x - def.w / 2, t.y - (def.h || 60) / 2, d.kind === 'image' ? {src:d.ref} : d.icon ? {icon:d.icon} : {}); }
+});
+function dropTarget(cx, cy){
+  dropUI = null; const sr = stage.getBoundingClientRect();
+  if(cx < sr.left || cx > sr.right || cy < sr.top || cy > sr.bottom) return null;
+  const secs = $$('.sec', frame);
+  if(ldrag.kind === 'section'){
+    let idx = secs.length, y = secs.length ? rel(secs[secs.length - 1]).y + rel(secs[secs.length - 1]).h : 0;
+    for(let i = 0; i < secs.length; i++){ const r = secs[i].getBoundingClientRect(); if(cy < r.top + r.height / 2){ idx = i; y = rel(secs[i]).y; break; } }
+    dropUI = `<div class="insline" style="top:${y}px"></div>`; return {type:'section', index:idx};
+  }
+  const under = document.elementsFromPoint(cx, cy); const sn = under.map(n => n.closest && n.closest('.sec')).find(Boolean); if(!sn) return null;
+  const sid = sn.dataset.sid;
+  if(ldrag.kind === 'image'){
+    const en = under.map(n => n.closest && n.closest('.el')).find(Boolean);
+    if(en){ const el = elById(sid, en.dataset.eid); if(el && ('src' in el.props || 'plate' in el.props)){ const r = rel(en); dropUI = `<div class="secTarget" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`; return {type:'elimg', sid, eid:el.id}; } }
+    const slots = under.filter(n => n.dataset && n.dataset.img != null && sn.contains(n)); const slot = slots.find(n => !/cut/.test(n.dataset.img)) || slots[0];
+    if(slot){ const r = rel(slot); dropUI = `<div class="secTarget" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`; return {type:'slot', sid, path:slot.dataset.img}; }
+  }
+  const r = rel(sn), sb = sn.getBoundingClientRect(); dropUI = `<div class="secTarget" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`;
+  const u = (view === 'desktop' ? 1 : 1200 / 390) / scale;
+  return {type:'place', sid, x:(cx - sb.left) * u, y:(cy - sb.top) * u};
+}
+
+/* ---------- drawer and inspector events ---------- */
+$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; const same = tab === b.dataset.tab; tab = b.dataset.tab; renderRail(); renderDrawer(); openSheet('drawer', !(same && $('#drawer').classList.contains('open'))); });
+function openSheet(which, on){ if(innerWidth > 900) return; $('#drawer').classList.toggle('open', which === 'drawer' && on); $('#insp').classList.toggle('open', which === 'insp' && on); }
+$('#drawer').addEventListener('click', e => {
+  const u = e.target.closest('[data-usetpl]'), ad = e.target.closest('[data-addtpl]'), th = e.target.closest('[data-theme]'), ls = e.target.closest('[data-ls]'), lm = e.target.closest('[data-lmove]');
+  if(u){ const k = u.dataset.usetpl; confirmDlg(`Use “${TEMPLATES[k].name}” for this page?`, 'This replaces the sections on this page and the site theme. You can undo it.', 'Use template', () => change(() => { const t = TEMPLATES[k]; page().sections = t.build(); site.theme = Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:site.theme.radius}); sel = null; })); }
+  if(ad){ const t = TEMPLATES[ad.dataset.addtpl]; change(() => { page().sections.push(...t.build()); }); toast(`${t.name}: sections added at the end`); }
+  if(th){ change(() => { const k = th.dataset.theme; site.theme = Object.assign(clone(THEMES[k]), {key:k, font:site.theme.font, radius:site.theme.radius}); }); }
+  if(lm){ e.stopPropagation(); const [sid, dir] = lm.dataset.lmove.split(':'); sel = {sid}; act(+dir < 0 ? 'up' : 'down'); return; }
+  if(ls){ select(ls.dataset.le ? {sid:ls.dataset.ls, eid:ls.dataset.le} : {sid:ls.dataset.ls}); frame.querySelector(`[data-${ls.dataset.le ? 'eid' : 'sid'}="${ls.dataset.le || ls.dataset.ls}"]`)?.scrollIntoView({block:'center', behavior:'smooth'}); }
+  if(e.target.closest('#dropZone')) $('#fileIn').click();
+});
+$('#drawer').addEventListener('input', e => {
+  const t = e.target;
+  if(t.dataset.tc){ site.theme[t.dataset.tc] = t.value; site.theme.key = 'custom'; applyTheme(frame); save(); }
+  if(t.id === 'rad'){ site.theme.radius = +t.value; t.previousElementSibling.textContent = `Corner radius: ${t.value}px`; applyTheme(frame); save(); }
+});
+$('#drawer').addEventListener('change', e => {
+  const t = e.target; if(t.dataset.tc || t.id === 'rad'){ undoS.push(JSON.stringify(site)); renderDrawer(); layout(); }
+  if(t.id === 'fontSel') change(() => { site.theme.font = t.value; });
+});
+$('#drawer').addEventListener('dragover', e => { const z = e.target.closest('#dropZone'); if(z){ e.preventDefault(); z.classList.add('over'); } });
+$('#drawer').addEventListener('drop', e => { const z = e.target.closest('#dropZone'); if(z){ e.preventDefault(); readFiles(e.dataTransfer.files); } });
+$('#fileIn').addEventListener('change', e => { readFiles(e.target.files); e.target.value = ''; });
+function readFiles(files){
+  const list = Array.from(files).filter(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type)); if(!list.length) return toast('Use PNG, JPG, WebP or GIF images.');
+  let left = list.length; snap();
+  for(const f of list){ shrink(f).then(srcUrl => { site.uploads.push({id:uid('u'), src:srcUrl, label:f.name}); if(--left === 0){ save(); tab = 'photos'; renderRail(); renderDrawer(); if(pending){ const p = pending; pending = null; setImg(p, 'up:' + site.uploads[site.uploads.length - 1].id); closeDlg(); } toast(list.length + ' image' + (list.length > 1 ? 's' : '') + ' added to Photos'); } }); }
+}
+function shrink(file){ // keep uploads small enough for browser storage
+  return new Promise(res => { const r = new FileReader(); r.onload = () => { if(file.type === 'image/gif') return res(r.result); const im = new Image(); im.onload = () => { const m = 1600, k = Math.min(1, m / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/webp', .85)); }; im.onerror = () => res(r.result); im.src = r.result; }; r.readAsDataURL(file); });
+}
+
+const insp = $('#insp'); let inspBefore = null;
+insp.addEventListener('focusin', e => { if(e.target.matches('input,textarea,select')) inspBefore = JSON.stringify(site); });
+insp.addEventListener('input', e => {
+  const t = e.target, tg = selTarget();
+  if(t.id === 'pTitle'){ page().title = t.value || 'Untitled'; renderTop(); save(); return; }
+  if(t.id === 'pSlug'){ page().slug = t.value.replace(/[^\w-]/g, '-').toLowerCase() || 'page'; save(); return; }
+  if(t.id === 'sAnchor'){ secById(sel.sid).anchor = t.value.replace(/[^\w-]/g, '-'); save(); renderCanvas(); return; }
+  if(t.dataset.colorc && tg){ setPath(tg, t.dataset.colorc, t.value); save(); renderCanvas(); return; }
+  if(!t.dataset.path || !tg) return;
+  let v = t.dataset.bool != null ? t.checked : t.value; if(t.dataset.num != null){ v = parseFloat(v); if(isNaN(v)) return; }
+  if(!tg.anim) tg.anim = {type:'none'};
+  setPath(tg, t.dataset.path, v); save(); renderCanvas();
+  if(t.type === 'range'){ const lb = t.previousElementSibling; if(lb) lb.textContent = lb.textContent.replace(/:.*/, ': ' + (t.id === 'eOp' ? Math.round(v * 100) + '%' : v + (t.id === 'eDl' ? 's' : t.id === 'eSp' ? '' : 'px'))); }
+});
+insp.addEventListener('change', e => {
+  const t = e.target;
+  if(inspBefore && inspBefore !== JSON.stringify(site)){ undoS.push(inspBefore); redoS.length = 0; updUndo(); } inspBefore = JSON.stringify(site);
+  if(t.id === 'sAnim') change(() => { secById(sel.sid).anim = t.value === 'none' ? 'none' : 'rise'; }, {noSnap:true});
+  if(t.id === 'eAnim') change(() => { const el = selTarget(); el.anim = {type:t.value, delay:0, speed:.1}; });
+  if(t.tagName === 'SELECT' || t.type === 'checkbox') renderInsp();
+  if(t.id === 'pTitle' || t.id === 'pSlug') renderTop();
+});
+insp.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return; const tg = selTarget();
+  if(b.dataset.act) return act(b.dataset.act);
+  if(b.id === 'dupPage'){ const p = clone(page()); p.id = uid('p'); p.title += ' copy'; p.slug += '-copy'; p.sections.forEach(s => { s.id = uid('s'); (s.elements || []).forEach(x => x.id = uid('e')); }); change(() => { site.pages.push(p); pageId = p.id; sel = null; }); return; }
+  if(b.id === 'delPage'){ confirmDlg(`Delete the page “${page().title}”?`, 'You can undo this.', 'Delete page', () => change(() => { site.pages = site.pages.filter(p => p.id !== pageId); pageId = site.pages[0].id; sel = null; })); return; }
+  if(b.dataset.set){ change(() => setPath(tg, b.dataset.set, b.dataset.v)); return; }
+  if(b.dataset.color){ change(() => setPath(tg, b.dataset.color, b.dataset.v)); return; }
+  if(b.dataset.pick){ e.preventDefault(); pickImage(b.dataset.pick); return; }
+  if(b.dataset.clear){ change(() => setPath(tg, b.dataset.clear, '')); return; }
+  if(b.dataset.show != null){ e.preventDefault(); slides[sel.sid] = +b.dataset.show; renderCanvas(); return; }
+  if(b.dataset.la){ e.preventDefault(); const list = getPath(tg, b.dataset.la); change(() => list.push(clone(list[list.length - 1] || {}))); focusField = b.dataset.la + '.' + (list.length - 1) + '.'; renderInsp(); return; }
+  if(b.dataset.ld){ e.preventDefault(); const [p, i] = b.dataset.ld.split(':'); const list = getPath(tg, p); if(list.length < 2) return toast('Keep at least one item'); change(() => list.splice(+i, 1)); return; }
+  if(b.dataset.lm){ e.preventDefault(); const [p, i, dd] = b.dataset.lm.split(':'); const list = getPath(tg, p), j = +i + +dd; if(j < 0 || j >= list.length) return; change(() => { [list[i], list[j]] = [list[j], list[i]]; }); return; }
+});
+
+/* ---------- dialogs ---------- */
+const modal = $('#modal'), dlg = $('#dlg'); let pending = null;
+function openDlg(h){ dlg.innerHTML = h; modal.hidden = false; setTimeout(() => dlg.querySelector('button,input')?.focus(), 30); }
+function closeDlg(){ modal.hidden = true; pending = null; }
+modal.addEventListener('pointerdown', e => { if(e.target === modal) closeDlg(); });
+function confirmDlg(title, body, ok, fn){ openDlg(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="acts"><button class="btn2 pri" id="dOk">${esc(ok)}</button><button class="btn2" id="dNo">Cancel</button></div>`); $('#dOk').onclick = () => { closeDlg(); fn(); }; $('#dNo').onclick = closeDlg; }
+function pickImage(path){
+  pending = path;
+  const all = [...site.uploads.map(u => ['up:' + u.id, u.src, u.label]), ...Object.entries(A).map(([k, x]) => ['asset:' + k, IMG + x.f + '.webp', x.l])];
+  openDlg(`<h2>Choose an image</h2><p class="sub">Cut-outs are images with a transparent background; they sit in front of the big word.</p><div class="acts"><button class="btn2" id="dUp">Upload from your device</button><button class="btn2" id="dNo">Cancel</button></div><div class="pick">${all.map(([r, s, l]) => `<button class="chk" data-ref="${esc(r)}" title="${esc(l)}"><span style="background-image:url('${esc(s)}')"></span></button>`).join('')}</div>`);
+  $('#dNo').onclick = closeDlg; $('#dUp').onclick = () => $('#fileIn').click();
+  dlg.querySelector('.pick').onclick = e => { const b = e.target.closest('[data-ref]'); if(!b) return; const p = pending; closeDlg(); setImg(p, b.dataset.ref); };
+}
+function setImg(path, ref){ const tg = selTarget(); if(!tg) return; focusField = path; change(() => setPath(tg, path, ref)); }
+
+/* ---------- top bar ---------- */
+$('#undo').onclick = () => restore(undoS, redoS);
+$('#redo').onclick = () => restore(redoS, undoS);
+$('#siteName').addEventListener('change', e => change(() => site.name = e.target.value || 'My site'));
+$('#pageSel').addEventListener('change', e => { pageId = e.target.value; sel = null; renderAll(); stage.scrollTop = 0; });
+$('#addPage').onclick = () => { const p = {id:uid('p'), title:'Page ' + (site.pages.length + 1), slug:'page-' + (site.pages.length + 1), sections:TEMPLATES.blank.build()}; p.sections[0].props.logo = site.name; change(() => { site.pages.push(p); pageId = p.id; sel = null; }); toast('New page added. Pick a template or drag in sections.'); tab = 'templates'; renderRail(); renderDrawer(); };
+$('#vD').onclick = () => { view = 'desktop'; renderTop(); renderCanvas(); };
+$('#vM').onclick = () => { view = 'mobile'; renderTop(); renderCanvas(); };
+$('#zIn').onclick = () => { zoom = Math.min(2, Math.round((scale + .1) * 10) / 10); layout(); };
+$('#zOut').onclick = () => { zoom = Math.max(.2, Math.round((scale - .1) * 10) / 10); layout(); };
+$('#zFit').onclick = () => { zoom = 'fit'; layout(); };
+
+/* keyboard */
+document.addEventListener('keydown', e => {
+  const typing = e.target.closest('input,textarea,select,[contenteditable]'); const mod = e.ctrlKey || e.metaKey;
+  if(e.key === 'Escape'){ if(!modal.hidden) return closeDlg(); if(!$('#pv').hidden) return closePreview(); if(!typing) select(null); return; }
+  if(typing) return;
+  if(mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? restore(redoS, undoS) : restore(undoS, redoS); return; }
+  if(mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); restore(redoS, undoS); return; }
+  if(!sel) return;
+  if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); act('del'); }
+  if(mod && e.key.toLowerCase() === 'd'){ e.preventDefault(); act('dup'); }
+  if(sel.eid && e.key.startsWith('Arrow')){ e.preventDefault(); const el = elById(sel.sid, sel.eid), n = e.shiftKey ? 10 : 1; const dx = e.key === 'ArrowLeft' ? -n : e.key === 'ArrowRight' ? n : 0, dy = e.key === 'ArrowUp' ? -n : e.key === 'ArrowDown' ? n : 0; change(() => { el.x += dx; el.y += dy; }, {canvasOnly:true}); }
+  if(sel.eid && e.key === ']') act('front'); if(sel.eid && e.key === '[') act('back');
+});
+
+/* ---------- preview ---------- */
+let stopRt = null, pvMode = 'desktop';
+function openPreview(){
+  const pv = $('#pv'), box = $('#pvScroll'); pv.hidden = false; box.className = pvMode === 'mobile' ? 'mob' : '';
+  box.innerHTML = `<div class="site" style="${themeVars(site.theme)}">${renderPage(site, page(), {})}</div>`; box.scrollTop = 0;
+  $('#pD').setAttribute('aria-pressed', pvMode === 'desktop'); $('#pM').setAttribute('aria-pressed', pvMode === 'mobile');
+  if(stopRt) stopRt(); stopRt = RUNTIME(box.firstElementChild, box);
+  if(pvMode === 'mobile'){ // the phone frame scrolls inside the preview; measure its "screen" as the visible height
+    box.firstElementChild.style.setProperty('--vh', Math.min(box.clientHeight - 48, 844) + 'px'); }
+}
+function closePreview(){ $('#pv').hidden = true; if(stopRt) stopRt(); stopRt = null; $('#pvScroll').innerHTML = ''; }
+$('#previewBtn').onclick = openPreview; $('#pvClose').onclick = closePreview;
+$('#pD').onclick = () => { pvMode = 'desktop'; openPreview(); }; $('#pM').onclick = () => { pvMode = 'mobile'; openPreview(); };
+
+/* ---------- export ---------- */
+function download(name, text, type){ try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return true; } catch(e) { return false; } }
+async function copy(text, what){ try { await navigator.clipboard.writeText(text); toast(what + ' copied'); } catch(e) { toast('Copy was blocked here. Use Download instead.'); } }
+async function inlineAssets(html){ // embed pack images and fonts so one .html file works anywhere
+  const urls = [...new Set((html.match(/(img\/[0-9a-f]{16}\.webp|fonts\/[\w-]+\.woff2)/g) || []))]; let out = html;
+  for(const u of urls){ try { const b = await (await fetch(u)).blob(); const d = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); out = out.split(u).join(d); } catch(e) {} }
+  return out;
+}
+$('#exportBtn').onclick = () => {
+  openDlg(`<h2>Export</h2><p class="sub">Every page becomes one HTML file with its scroll animations built in. No code needed to publish: upload the file to any static host.</p>
+    <div class="acts"><button class="btn2 pri" id="xOne">Download this page (.html, images inside)</button><button class="btn2" id="xCopy">Copy this page's HTML</button></div>
+    <p class="sub">The copied HTML points at the <b>img/</b> and <b>fonts/</b> folders, so keep it beside them. The download carries its own images.</p><hr>
+    <p class="grp" style="margin-top:0">Save or move your work</p><div class="acts"><button class="btn2" id="xJson">Download site file (.json)</button><button class="btn2" id="xCopyJson">Copy site file</button><button class="btn2" id="xImport">Open a site file</button><button class="btn2 danger" id="xReset">Start over</button></div>
+    <p class="sub">If a download does nothing here, this viewer blocks downloads: use Copy, or open the builder from the project zip.</p><div class="acts"><button class="btn2" id="dNo">Close</button></div>`);
+  $('#dNo').onclick = closeDlg;
+  $('#xOne').onclick = async e => { e.target.textContent = 'Packing images…'; const h = await inlineAssets(exportHTML(site, page())); download((page().slug || 'index') + '.html', h, 'text/html'); e.target.textContent = 'Download this page (.html, images inside)'; };
+  $('#xCopy').onclick = () => copy(exportHTML(site, page()), 'HTML');
+  $('#xJson').onclick = () => download((site.name || 'site').replace(/\W+/g, '-').toLowerCase() + '.json', JSON.stringify(site, null, 1), 'application/json');
+  $('#xCopyJson').onclick = () => copy(JSON.stringify(site), 'Site file');
+  $('#xImport').onclick = () => $('#jsonIn').click();
+  $('#xReset').onclick = () => confirmDlg('Start over from the Ride app template?', 'Your current site is replaced. Undo still works until you reload.', 'Start over', () => change(() => { const keep = site.uploads; site = blankSite('ridanza'); site.uploads = keep; pageId = site.pages[0].id; sel = null; }));
+};
+$('#jsonIn').addEventListener('change', e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { try { const s = JSON.parse(r.result); if(s.version !== 1 || !Array.isArray(s.pages)) throw 0; for(const p of s.pages) for(const sec of p.sections) if(!SECTIONS[sec.type]) throw 0; change(() => { site = s; site.uploads = site.uploads || []; pageId = site.pages[0].id; sel = null; }); closeDlg(); toast('Site opened'); } catch(err) { toast('That file is not a site file from this builder.'); } }; r.readAsText(f); e.target.value = ''; });
+
+/* ---------- start ---------- */
+renderRail(); renderAll(); updUndo();
+window.addEventListener('load', () => layout());
+}
