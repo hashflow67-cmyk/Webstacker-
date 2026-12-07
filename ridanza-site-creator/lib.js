@@ -74,6 +74,7 @@ const ICONS = {
 const icon = (n, s=22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.star}</svg>`;
 
 const FONTS = {
+  inter:{label:'Inter', d:"'Inter', system-ui, sans-serif", b:"'Inter', system-ui, sans-serif", upper:false, w:700},
   ridanza:{label:'Anton + Inter', d:"'Anton', Impact, sans-serif", b:"'Inter', system-ui, sans-serif", upper:true},
   archivo:{label:'Archivo Black + Archivo', d:"'Archivo Black', 'Arial Black', sans-serif", b:"'Archivo', system-ui, sans-serif", upper:false, g:'Archivo+Black&family=Archivo:wght@400;700'},
   grotesk:{label:'Space Grotesk', d:"'Space Grotesk', system-ui, sans-serif", b:"'Space Grotesk', system-ui, sans-serif", upper:false, g:'Space+Grotesk:wght@400;700'},
@@ -111,11 +112,11 @@ const SECTIONS = {
     props:{eyebrow:'The group-ride app · Early access', line1:'Ride together.', line2:'Arrive together.', lede:'One live map for the whole group, from meeting spot to last mile. Roll call in one tap, spoken turn-by-turn, offline maps, and SOS with crash detection.', cta1:'Join early access', cta1Href:'#join', cta2:'See how it works', cta2Href:'#app', bg:a('topoCard'), plate:a('heroSky'), word:'Ridanza', cut:a('heroNear'), chip:'Roll call · 4 of 4 present', mini:a('scrLive')},
     fields:[T('eyebrow','Eyebrow'),T('line1','Title line 1'),T('line2','Title line 2 (accent)'),T('lede','Intro','area'),T('cta1','Button 1'),T('cta1Href','Button 1 link'),T('cta2','Button 2'),T('cta2Href','Button 2 link'),T('plate','Cover photo','img'),T('word','Word behind subject'),T('cut','Subject cut-out (PNG/WebP with transparency)','img'),T('chip','Status chip'),T('mini','Small phone screen','img'),T('bg','Background','img')],
     render:(p,s)=>`<div class="hs-bg" style="background-image:url('${esc(src(p.bg,s))}')" ${img(0,'bg')}></div><div class="wrap hs">
-      <div class="hs-copy"><p class="eyebrow" data-a="rise" ${ed('eyebrow')}>${esc(p.eyebrow)}</p>
+      <div class="hs-copy">${p.eyebrow?`<p class="eyebrow" data-a="rise" ${ed('eyebrow')}>${esc(p.eyebrow)}</p>`:''}
       <h1 class="display"><span data-a="rise" ${ed('line1')}>${esc(p.line1)}</span><span class="acc" data-a="rise" style="--d:.1s" ${ed('line2')}>${esc(p.line2)}</span></h1>
       <p class="lede" data-a="rise" style="--d:.2s" ${ed('lede')}>${esc(p.lede)}</p>
-      <p class="ctas" data-a="rise" style="--d:.3s"><a class="btn" href="${esc(safeHref(p.cta1Href))}"><span ${ed('cta1')}>${esc(p.cta1)}</span>${icon('arrow',18)}</a><a class="btn ghost" href="${esc(safeHref(p.cta2Href))}" ${ed('cta2')}>${esc(p.cta2)}</a></p></div>
-      <figure class="cover" data-a="zoom" style="--d:.15s"><img src="${esc(src(p.plate,s))}" alt="" ${img(0,'plate')}><span class="cover-word" data-par=".08" ${ed('word')}>${esc(p.word)}</span><img class="cut" src="${esc(src(p.cut,s))}" alt="" ${img(0,'cut')}><span class="shade"></span><figcaption class="chip"><i class="pulse"></i><span ${ed('chip')}>${esc(p.chip)}</span></figcaption>
+      <p class="ctas" data-a="rise" style="--d:.3s"><a class="btn" href="${esc(safeHref(p.cta1Href))}"><span ${ed('cta1')}>${esc(p.cta1)}</span>${icon('arrow',18)}</a>${p.cta2?`<a class="btn ghost" href="${esc(safeHref(p.cta2Href))}" ${ed('cta2')}>${esc(p.cta2)}</a>`:''}</p></div>
+      <figure class="cover" data-a="zoom" style="--d:.15s"><img src="${esc(src(p.plate,s))}" alt="" ${img(0,'plate')}>${p.word?`<span class="cover-word" data-par=".08" ${ed('word')}>${esc(p.word)}</span>`:''}${p.cut?`<img class="cut" src="${esc(src(p.cut,s))}" alt="" ${img(0,'cut')}>`:''}<span class="shade"></span>${p.chip?`<figcaption class="chip"><i class="pulse"></i><span ${ed('chip')}>${esc(p.chip)}</span></figcaption>`:''}
       ${p.mini?`<span class="mini" data-par="-.06"><img src="${esc(src(p.mini,s))}" alt="" ${img(0,'mini')}></span>`:''}</figure></div>`},
 
   heroLayers:{name:'Layered parallax hero', group:'Heroes', desc:'Five photo layers drift at different speeds; the title hides behind the rider',

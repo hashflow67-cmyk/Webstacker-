@@ -31,6 +31,23 @@ A no-code, no-AI, drag-and-drop website builder whose building blocks come from 
 - **Preview** plays the scroll scenes; **Export** gives one HTML file per page (images packed in),
   copyable HTML, and a site JSON you can save and reopen.
 
+## Import from a website
+
+On the start page, **Import from a website** rebuilds an existing page as an editable Web Stacker project. There is no AI: `importer.js` reads the page's HTML with fixed rules.
+
+- **Theme:** background, text and accent colours from the page (or its CSS), and the closest of Web Stacker's font pairings.
+- **Navigation and footer:** logo, menu links, a button that looks like a call to action, footer link columns and small print.
+- **Sections:** the first block with the main heading becomes the hero. Embedded videos become *Featured video*, email forms *Sign-up form*, `details` or question headings *FAQ*, `blockquote`s *Quotes*. Repeated items become *Product grid* (when they carry prices), *Stats row*, *Photo tiles*, *Carousel* or *Feature tiles*. Anything else becomes a *Blank canvas* with its heading, text, button and photo as free elements.
+- **Placeholders:** two ticks swap all text for placeholder text and all photos for the built-in stock photos, keeping only the layout.
+
+Getting the page: browsers do not let one site read another, and the Claude viewer blocks every outside request, so the address field works only where the site allows it. The other ways in:
+
+1. **Bookmarklet:** copy it from the dialog, save it as a bookmark, click it on the site you want, then paste here. It copies the page as you see it, after its scripts ran, with its real colours and fonts.
+2. **Paste or upload:** paste the page source, or upload a saved `.html` page. Add the page address so links and photos keep working.
+3. **Helper:** run `python3 tools/ws-proxy.py` on your computer. It listens on `http://127.0.0.1:8787`, fetches public pages only, and the address field then works.
+
+What does not come over: logins, checkouts, search, scripts, animations, and pages built entirely by JavaScript (use the bookmarklet for those). Photos keep pointing at the original site until you swap them. Import only sites you own or have permission to reuse.
+
 ## How it is built
 
 | File | What it holds |

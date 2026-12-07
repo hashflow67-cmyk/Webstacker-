@@ -659,6 +659,61 @@ home.addEventListener('dragover', e => { const z = e.target.closest('#homeDrop')
 home.addEventListener('dragleave', e => { const z = e.target.closest('#homeDrop'); if(z) z.classList.remove('over'); });
 home.addEventListener('drop', e => { const z = e.target.closest('#homeDrop'); if(z){ e.preventDefault(); readFiles(e.dataTransfer.files); } });
 home.addEventListener('keydown', e => { const c = e.target.closest('[data-open],[data-new],#homeDrop'); if(c && e.target === c && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); c.click(); } });
+
+/* ---------- import from a website (rule-based, no AI: see importer.js) ---------- */
+let helperAt = (() => { try { return localStorage.getItem('ws-helper') || 'http://127.0.0.1:8787'; } catch(e) { return 'http://127.0.0.1:8787'; } })();
+function addProject(s, meta){ const id = uid('w'); projects.unshift(Object.assign({id, name:s.name, updated:Date.now()}, meta || {})); memOnly[id] = JSON.stringify(s); try { store.set(PK(id), s); store.set(LIST, projects); } catch(e) { toast('Browser storage is full or off: this project lasts until you close the page.'); } return id; }
+function importDlg(){
+  openDlg(`<h2>Import from a website</h2><p class="sub">Web Stacker reads the page's HTML and rebuilds it from its own sections with fixed rules: headings, text, buttons, photos, product cards, FAQs, forms, colours and fonts. Logins, checkouts, scripts and other live features are not copied. Only import sites you own or have permission to reuse.</p>
+  <label class="fl">Website address<input id="wiUrl" type="url" placeholder="https://example.com" autocomplete="url"></label>
+  <label class="ck"><input type="checkbox" id="wiTxt"> Replace the text with placeholder text</label>
+  <label class="ck"><input type="checkbox" id="wiImg"> Replace the photos with Web Stacker's stock photos</label>
+  <div class="acts"><button class="btn2 pri" id="wiGo">Import page</button><button class="btn2" id="dNo">Cancel</button></div>
+  <p class="sub" id="wiMsg" role="status"></p>
+  <details id="wiAlt"><summary>Other ways in, when a site blocks the address</summary>
+    <p class="sub"><b>1. Bookmarklet.</b> Copy it, add a new bookmark in your browser and paste it as the bookmark's address. Open the site you want, click the bookmark, then come back here and paste.</p>
+    <div class="acts"><button class="btn2" id="wiBm">Copy bookmarklet</button><a class="btn2" id="wiBmLink" href="#">Drag me to your bookmarks bar</a></div>
+    <p class="sub"><b>2. Paste the page.</b> Paste what the bookmarklet copied, or the page source (View source, select all, copy).</p>
+    <textarea id="wiHtml" rows="5" placeholder="Paste the page here"></textarea>
+    <label class="fl">Page address, so links and photos still point to the right place (optional)<input id="wiBase" type="url" placeholder="https://example.com/page"></label>
+    <div class="acts"><button class="btn2" id="wiPaste">Import pasted page</button><button class="btn2" id="wiFile">Upload a saved .html page</button></div>
+    <p class="sub"><b>3. Helper on your computer.</b> Run <code>python3 tools/ws-proxy.py</code> from the Web Stacker folder; the address field then works for most sites.</p>
+    <label class="fl">Helper address<input id="wiHelper" value="${esc(helperAt)}"></label>
+  </details>
+  <input type="file" id="wiFileIn" accept=".html,.htm,text/html" hidden>`);
+  $('#wiBmLink').href = WS_BOOKMARKLET;
+  const msg = t => { $('#wiMsg').textContent = t; };
+  const opts = base => ({base, placeholderText:$('#wiTxt').checked, placeholderImages:$('#wiImg').checked});
+  $('#dNo').onclick = closeDlg;
+  $('#wiBm').onclick = () => copy(WS_BOOKMARKLET, 'Bookmarklet');
+  $('#wiHelper').onchange = e => { helperAt = e.target.value.trim().replace(/\/$/, ''); try { localStorage.setItem('ws-helper', helperAt); } catch(err) {} };
+  $('#wiPaste').onclick = () => { const h = $('#wiHtml').value; if(h.trim().length < 40) return msg('Paste a page first.'); runImport(h, opts($('#wiBase').value.trim())); };
+  $('#wiFile').onclick = () => $('#wiFileIn').click();
+  $('#wiFileIn').onchange = e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => runImport(r.result, opts($('#wiBase').value.trim())); r.readAsText(f); };
+  $('#wiGo').onclick = async () => {
+    let u = $('#wiUrl').value.trim(); if(!u) return msg('Type a website address first.');
+    if(!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    try { u = new URL(u).href; } catch(e) { return msg('That does not look like a website address.'); }
+    msg('Fetching the page…'); $('#wiGo').disabled = true;
+    const tries = [() => fetch(u, {mode:'cors'}), () => fetch(helperAt + '/fetch?url=' + encodeURIComponent(u))];
+    let html = '';
+    for(const t of tries){ try { const r = await Promise.race([t(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000))]); if(r.ok){ html = await r.text(); if(html.length > 40) break; } } catch(e) {} }
+    $('#wiGo').disabled = false;
+    if(!html){ msg('The browser would not let Web Stacker read that site directly (most sites block it, and this viewer blocks every outside request). Use one of the other ways below: the bookmarklet is the quickest.'); $('#wiAlt').open = true; $('#wiBase').value = u; return; }
+    runImport(html, opts(u));
+  };
+}
+function runImport(html, o){
+  let res; try { res = WSImport.convert(html, o); } catch(e) { toast('That page could not be read. Try pasting the page source instead.'); return; }
+  const {site:s, report:r} = res; if(r.sections < 3) { $('#wiMsg') && ($('#wiMsg').textContent = 'Not much was found on that page. If it builds itself with scripts, use the bookmarklet so the finished page is copied.'); if(r.sections < 2) return; }
+  const id = addProject(s, {imported:r.base || ''}); closeDlg(); openProject(id, s);
+  const kinds = Object.entries(r.kinds).map(([k, n]) => `<li>${esc(k)}${n > 1 ? ' × ' + n : ''}</li>`).join('');
+  openDlg(`<h2>Imported “${esc(s.name)}”</h2><p class="sub">Rebuilt as ${r.sections} sections from ${r.blocks} blocks of the page${r.base ? ' at ' + esc(r.base) : ''}. Everything is now normal Web Stacker content you can edit, move or delete.</p><ul class="rep">${kinds}</ul>
+    <p class="sub">${r.free ? r.free + ' block' + (r.free > 1 ? 's' : '') + ' did not match a section and became free canvases with their heading, text, button and photo. ' : ''}Photos still load from the original site${o.placeholderImages ? ' unless you swapped them' : ''}: inside the Claude viewer outside photos are blocked, so they show only in your exported page or a normal browser tab. Swap them with Photos or your uploads before you publish.</p>
+    <div class="acts"><button class="btn2 pri" id="dNo">Start editing</button></div>`);
+  $('#dNo').onclick = closeDlg;
+}
+$('#homeWeb').onclick = importDlg;
 $('#homeImport').onclick = () => { importAsNew = true; $('#jsonIn').click(); };
 $('#homeBtn').onclick = goHome;
 renderHome();

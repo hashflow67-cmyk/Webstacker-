@@ -136,6 +136,11 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
 .dlg{background:var(--ui);border-radius:14px;width:min(560px,100%);max-height:86vh;overflow:auto;padding:20px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .dlg h2{font-size:18px;margin:0 0 6px}
 .dlg .acts{margin-top:16px}
+.dlg .fl{display:block;font-size:12.5px;color:var(--mut);margin:10px 0}.dlg .fl input,.dlg textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--ln);border-radius:8px;background:var(--ui2);padding:8px 10px;font-size:14px;box-sizing:border-box}
+.dlg .ck{display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.dlg textarea{width:100%;font:12px ui-monospace,monospace;box-sizing:border-box}
+.dlg details{border-top:1px solid var(--ln);padding-top:10px;margin-top:6px}.dlg summary{cursor:pointer;font-weight:600;font-size:13px;margin-bottom:8px}
+.dlg .rep{columns:2;font-size:13px;margin:0 0 12px;padding-left:18px}.dlg code{font-size:12px}.dlg a.btn2{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}
 .pick button{aspect-ratio:1;border-radius:8px;border:2px solid transparent;background:#222 center/cover;padding:0}
 .pick button:hover{border-color:var(--sel)}
@@ -184,6 +189,7 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
 @media (max-width:620px){.app{grid-template-columns:minmax(0,1fr) 210px 52px}.zoom{right:278px}aside.drawer,aside.insp{padding:12px 10px 40px}.libcard .th{height:90px}.libcard .th .site{transform:scale(.16)}}
 </style>
 <script src="lib.js"></script>
+<script src="importer.js"></script>
 </head>
 <body>
 <div class="app">
@@ -214,7 +220,7 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
 <div class="zoom"><button class="ib" id="zOut" aria-label="Zoom out">−</button><span id="zLbl">Fit</span><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zFit">Fit</button></div>
 <div class="hint" id="hint"><b>Drag</b> sections and elements from the right-hand panel onto the page. <b>Double-click</b> any text to edit it. Drop a photo on any picture to swap it.</div>
 <div id="home" class="home"><div class="home-in">
-  <header class="home-top"><span class="brand"><i>W</i>Web Stacker</span><span class="grow"></span><button class="btn2" id="homeImport">Import a site file</button></header>
+  <header class="home-top"><span class="brand"><i>W</i>Web Stacker</span><span class="grow"></span><button class="btn2" id="homeWeb">Import from a website</button><button class="btn2" id="homeImport">Import a site file</button></header>
   <h1>Start a new site</h1><p class="sub">Pick a template or start blank. Every section stays editable, and nothing needs code.</p>
   <div class="hgrid" id="homeTpl"></div>
   <h2>Your projects</h2><p class="sub">Saved in this browser. Open one to keep editing.</p>
