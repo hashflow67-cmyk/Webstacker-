@@ -43,9 +43,40 @@ const a = k => 'asset:' + k;           // stored reference to a built-in asset
 function src(ref, site){                 // resolve a stored image reference to a URL
   if(!ref) return '';
   if(ref.startsWith('asset:')){ const x = A[ref.slice(6)]; return x ? IMG + x.f + '.webp' : ''; }
+  if(ref.startsWith('bg:')) return bgURL(ref.slice(3), site && site.theme);
   if(ref.startsWith('up:')){ const id = ref.slice(3); const u = (site && site.uploads || []).find(u => u.id === id) || (globalThis.WS_MEDIA || []).find(u => u.id === id); return u ? u.src : ''; }
   return ref;
 }
+/* ---------- Generated backgrounds: SVG drawn from the site's theme colours (made here, no licence needed) ---------- */
+const BGS = {
+  waves:'Waves', blob:'Blobs', dots:'Dot grid', grid:'Line grid', diagonal:'Diagonal stripes', mesh:'Soft gradient', glow:'Glow', rings:'Rings',
+  zigzag:'Zigzag', circles:'Circles', steps:'Layered steps', sunset:'Sunset', aurora:'Aurora', noise:'Grain', panel:'Panel lines', confetti:'Confetti',
+};
+function bgSVG(k, t){
+  t = t || THEMES.night; const B = t.bg, S = t.surface, T = t.tile, X = t.text, A = t.accent, L = t.line;
+  const W = 1600, H = 900; let b = '';
+  const rnd = (i => () => (i = (i * 9301 + 49297) % 233280) / 233280)(k.length * 977);
+  switch(k){
+    case 'waves': for(let i = 0; i < 5; i++){ const y = 430 + i * 95, o = (.18 + i * .16).toFixed(2); b += `<path d="M0 ${y} C 300 ${y - 120} 500 ${y + 120} 800 ${y} S 1300 ${y - 110} 1600 ${y} V900 H0Z" fill="${A}" fill-opacity="${o}"/>`; } break;
+    case 'blob': b += `<path d="M1180 120c180 40 330 210 290 400s-260 300-460 260-300-200-250-370 240-330 420-290Z" fill="${A}" fill-opacity=".85"/><path d="M260 520c160-30 320 60 330 200s-160 220-330 200-260-110-240-230 80-140 240-170Z" fill="${T}"/><circle cx="760" cy="200" r="70" fill="${A}" fill-opacity=".35"/>`; break;
+    case 'dots': b += `<defs><pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.4" fill="${X}" fill-opacity=".18"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/>`; break;
+    case 'grid': b += `<defs><pattern id="p" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="${L}" stroke-width="1.5"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/>`; break;
+    case 'diagonal': b += `<defs><pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="40" fill="${T}"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/>`; break;
+    case 'mesh': b += `<defs><radialGradient id="a" cx=".2" cy=".2" r=".8"><stop offset="0" stop-color="${A}" stop-opacity=".55"/><stop offset="1" stop-color="${A}" stop-opacity="0"/></radialGradient><radialGradient id="c" cx=".85" cy=".9" r=".7"><stop offset="0" stop-color="${T}"/><stop offset="1" stop-color="${T}" stop-opacity="0"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#a)"/><rect width="100%" height="100%" fill="url(#c)"/>`; break;
+    case 'glow': b += `<defs><radialGradient id="a" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="${A}" stop-opacity=".6"/><stop offset=".6" stop-color="${A}" stop-opacity=".08"/><stop offset="1" stop-color="${A}" stop-opacity="0"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#a)"/>`; break;
+    case 'rings': for(let i = 1; i < 14; i++) b += `<circle cx="1200" cy="450" r="${i * 70}" fill="none" stroke="${i % 3 ? L : A}" stroke-width="${i % 3 ? 1.5 : 3}"/>`; break;
+    case 'zigzag': for(let i = 0; i < 9; i++){ let d = `M0 ${i * 110 + 40}`; for(let x = 0; x <= 1600; x += 80) d += ` L${x} ${i * 110 + 40 + (x / 80 % 2 ? 30 : 0)}`; b += `<path d="${d}" fill="none" stroke="${i % 2 ? L : A}" stroke-width="4" stroke-opacity="${i % 2 ? 1 : .6}"/>`; } break;
+    case 'circles': for(let i = 0; i < 26; i++){ const r = 20 + rnd() * 120; b += `<circle cx="${(rnd() * W).toFixed(0)}" cy="${(rnd() * H).toFixed(0)}" r="${r.toFixed(0)}" fill="${i % 4 ? T : A}" fill-opacity="${i % 4 ? .9 : .5}"/>`; } break;
+    case 'steps': for(let i = 0; i < 5; i++) b += `<rect x="0" y="${380 + i * 110}" width="1600" height="600" fill="${i % 2 ? T : A}" fill-opacity="${(.25 + i * .15).toFixed(2)}" rx="0" transform="skewY(-6)"/>`; break;
+    case 'sunset': b += `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${B}"/><stop offset=".65" stop-color="${A}" stop-opacity=".55"/><stop offset="1" stop-color="${A}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="800" cy="760" r="260" fill="${A}"/>${[0,1,2,3].map(i => `<rect y="${700 + i * 40}" width="1600" height="${6 + i * 4}" fill="${B}"/>`).join('')}`; break;
+    case 'aurora': b += `<defs><filter id="f"><feGaussianBlur stdDeviation="70"/></filter></defs><g filter="url(#f)"><ellipse cx="400" cy="300" rx="420" ry="160" fill="${A}" fill-opacity=".7"/><ellipse cx="1100" cy="520" rx="480" ry="170" fill="${T}"/><ellipse cx="900" cy="200" rx="300" ry="110" fill="${A}" fill-opacity=".4"/></g>`; break;
+    case 'noise': b += `<filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .18 0"/></filter><rect width="100%" height="100%" fill="${S}"/><rect width="100%" height="100%" filter="url(#n)"/>`; break;
+    case 'panel': b += `<rect width="100%" height="100%" fill="${S}"/>${Array.from({length:40}, (_, i) => `<rect x="${60 + i * 37}" y="640" width="14" height="${120 + (i % 5) * 18}" rx="7" fill="${T}"/>`).join('')}<rect x="60" y="90" width="520" height="300" rx="24" fill="${X}" fill-opacity=".9"/><circle cx="1150" cy="320" r="150" fill="${T}" stroke="${L}" stroke-width="6"/><circle cx="1150" cy="320" r="26" fill="${A}"/>`; break;
+    case 'confetti': for(let i = 0; i < 70; i++){ const x = rnd() * W, y = rnd() * H, r = rnd() * 180; b += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${(10 + rnd() * 16).toFixed(0)}" height="6" rx="3" fill="${i % 3 ? A : X}" fill-opacity="${i % 3 ? .8 : .25}" transform="rotate(${r.toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})"/>`; } break;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><rect width="100%" height="100%" fill="${B}"/>${b}</svg>`;
+}
+const bgURL = (k, t) => BGS[k] ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(bgSVG(k, t)).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29') : '';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeHref = h => { h = String(h||'').trim(); return /^(https?:|mailto:|tel:|#|\/|\.\/|[\w-]+\.html)/i.test(h) ? h : (h ? '#' : '#'); };
 const uid = (p='x') => p + Math.random().toString(36).slice(2, 9);
@@ -86,6 +117,26 @@ const FONTS = {
   poppins:{label:'Poppins', d:"'Poppins', system-ui, sans-serif", b:"'Poppins', system-ui, sans-serif", upper:false, w:700, g:'Poppins:wght@400;700'},
   montserrat:{label:'Montserrat + Open Sans', d:"'Montserrat', system-ui, sans-serif", b:"'Open Sans', system-ui, sans-serif", upper:false, w:800, g:'Montserrat:wght@800&family=Open+Sans:wght@400;700'},
   serif:{label:'DM Serif Display + DM Sans', d:"'DM Serif Display', Georgia, serif", b:"'DM Sans', system-ui, sans-serif", upper:false, g:'DM+Serif+Display&family=DM+Sans:wght@400;700'},
+  dmsans:{label:'DM Sans', d:"'DM Sans', system-ui, sans-serif", b:"'DM Sans', system-ui, sans-serif", upper:false, w:700, g:'DM+Sans:wght@400;700'},
+  manrope:{label:'Manrope', d:"'Manrope', system-ui, sans-serif", b:"'Manrope', system-ui, sans-serif", upper:false, w:800, g:'Manrope:wght@400;800'},
+  outfit:{label:'Outfit', d:"'Outfit', system-ui, sans-serif", b:"'Outfit', system-ui, sans-serif", upper:false, w:700, g:'Outfit:wght@400;700'},
+  sora:{label:'Sora + Inter', d:"'Sora', system-ui, sans-serif", b:"'Inter', system-ui, sans-serif", upper:false, w:700, g:'Sora:wght@700&family=Inter:wght@400;700'},
+  urbanist:{label:'Urbanist', d:"'Urbanist', system-ui, sans-serif", b:"'Urbanist', system-ui, sans-serif", upper:false, w:800, g:'Urbanist:wght@400;800'},
+  raleway:{label:'Raleway + Lato', d:"'Raleway', system-ui, sans-serif", b:"'Lato', system-ui, sans-serif", upper:false, w:800, g:'Raleway:wght@800&family=Lato:wght@400;700'},
+  nunito:{label:'Nunito', d:"'Nunito', system-ui, sans-serif", b:"'Nunito', system-ui, sans-serif", upper:false, w:800, g:'Nunito:wght@400;800'},
+  worksans:{label:'Work Sans', d:"'Work Sans', system-ui, sans-serif", b:"'Work Sans', system-ui, sans-serif", upper:false, w:700, g:'Work+Sans:wght@400;700'},
+  rubik:{label:'Rubik', d:"'Rubik', system-ui, sans-serif", b:"'Rubik', system-ui, sans-serif", upper:false, w:700, g:'Rubik:wght@400;700'},
+  karla:{label:'Karla + Rubik', d:"'Rubik', system-ui, sans-serif", b:"'Karla', system-ui, sans-serif", upper:false, w:700, g:'Rubik:wght@700&family=Karla:wght@400;700'},
+  unbounded:{label:'Unbounded + Inter', d:"'Unbounded', system-ui, sans-serif", b:"'Inter', system-ui, sans-serif", upper:false, w:700, g:'Unbounded:wght@700&family=Inter:wght@400;700'},
+  spacemono:{label:'Space Mono + Space Grotesk', d:"'Space Mono', ui-monospace, monospace", b:"'Space Grotesk', system-ui, sans-serif", upper:false, w:700, g:'Space+Mono:wght@700&family=Space+Grotesk:wght@400;700'},
+  lora:{label:'Lora + Source Sans 3', d:"'Lora', Georgia, serif", b:"'Source Sans 3', system-ui, sans-serif", upper:false, w:700, g:'Lora:wght@700&family=Source+Sans+3:wght@400;700'},
+  merriweather:{label:'Merriweather + Open Sans', d:"'Merriweather', Georgia, serif", b:"'Open Sans', system-ui, sans-serif", upper:false, w:900, g:'Merriweather:wght@900&family=Open+Sans:wght@400;700'},
+  cormorant:{label:'Cormorant Garamond + Lato', d:"'Cormorant Garamond', Garamond, serif", b:"'Lato', system-ui, sans-serif", upper:false, w:700, g:'Cormorant+Garamond:wght@700&family=Lato:wght@400;700'},
+  libre:{label:'Libre Baskerville + Karla', d:"'Libre Baskerville', Baskerville, serif", b:"'Karla', system-ui, sans-serif", upper:false, w:700, g:'Libre+Baskerville:wght@700&family=Karla:wght@400;700'},
+  abril:{label:'Abril Fatface + Lato', d:"'Abril Fatface', Georgia, serif", b:"'Lato', system-ui, sans-serif", upper:false, w:400, g:'Abril+Fatface&family=Lato:wght@400;700'},
+  dela:{label:'Dela Gothic One + Noto Sans', d:"'Dela Gothic One', Impact, sans-serif", b:"'Noto Sans', system-ui, sans-serif", upper:false, w:400, g:'Dela+Gothic+One&family=Noto+Sans:wght@400;700'},
+  caveat:{label:'Caveat + Nunito (hand-written)', d:"'Caveat', 'Comic Sans MS', cursive", b:"'Nunito', system-ui, sans-serif", upper:false, w:700, g:'Caveat:wght@700&family=Nunito:wght@400;700'},
+  righteous:{label:'Righteous + Poppins', d:"'Righteous', system-ui, sans-serif", b:"'Poppins', system-ui, sans-serif", upper:false, w:400, g:'Righteous&family=Poppins:wght@400;700'},
   dash:{label:'JetBrains Mono + Inter', d:"'JetBrains Mono', ui-monospace, monospace", b:"'Inter', system-ui, sans-serif", upper:false, w:700, g:'JetBrains+Mono:wght@700&family=Inter:wght@400;700'},
   retro:{label:'Inter Tight', d:"'Inter Tight', 'Helvetica Neue', Arial, sans-serif", b:"'Inter Tight', 'Helvetica Neue', Arial, sans-serif", upper:false, w:600, g:'Inter+Tight:wght@400;600'},
   panel:{label:'Michroma + IBM Plex Sans', d:"'Michroma', 'Eurostile', sans-serif", b:"'IBM Plex Sans', system-ui, sans-serif", upper:true, w:400, g:'Michroma&family=IBM+Plex+Sans:wght@400;700'},

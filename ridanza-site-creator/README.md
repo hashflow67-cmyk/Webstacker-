@@ -58,6 +58,19 @@ Three themes, each with a matching start template, were added from the user's mo
 
 Themes can now carry their own font, corner radius, card shadow and button shadow. All sample text is now "your info" placeholders, and the pack's brand name was removed from templates, sections and the app-screen photos.
 
+## Free asset libraries
+
+- **Icons:** 2,181 Lucide icons (ISC licence) are bundled in `icons-lucide.js`. Search them in Elements, or with the icon picker in any icon field.
+- **Fonts:** 35 font pairings, all open-licence (OFL) Google Fonts, in the theme generator.
+- **Backgrounds:** 16 generated SVG backgrounds (waves, blobs, dots, grid, stripes, glow, aurora, sunset and more) under Photos. They are drawn from the site's theme colours, so they recolour when the theme changes.
+- **Photo search** under Photos: Openverse works with no key. Unsplash, Pexels and Pixabay work with your own free key, which stays in your browser. The Claude viewer blocks outside requests, so search only works in a normal browser tab or an exported copy.
+
+Licence details for each are in `LICENSES/README.txt`.
+
+## Phones
+
+On screens narrower than 760px, the menu moves to a bottom bar and panels slide up as a sheet that covers only the lower half, so the page stays visible. Projects open in the Phone view. Tap a section or element to select it, tap selected text again to type, and use **Edit** on the selection label for its settings.
+
 ## How it is built
 
 | File | What it holds |

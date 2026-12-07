@@ -187,9 +187,39 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
   header{gap:4px;padding:0 8px}.btn2{padding:0 10px}.tb .sep,#redo{display:none}
 }
 @media (max-width:620px){.app{grid-template-columns:minmax(0,1fr) 210px 52px}.zoom{right:278px}aside.drawer,aside.insp{padding:12px 10px 40px}.libcard .th{height:90px}.libcard .th .site{transform:scale(.16)}}
+
+/* ---------- phones: menu bar at the bottom, panels slide up as a sheet ---------- */
+#sheetX{display:none}
+.psr{display:grid;grid-template-columns:auto 1fr auto;gap:6px;margin-bottom:8px}.psr .sel{max-width:110px}
+.icpick{display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start}.icpick small{margin-left:auto;color:var(--sel)}
+.icq{width:100%;box-sizing:border-box;border:1px solid var(--ln);border-radius:8px;background:var(--ui2);padding:9px 10px;font-size:14px;margin-bottom:10px}
+.icgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;max-height:50vh;overflow:auto}.icgrid button{border:1px solid var(--ln);background:var(--ui2);border-radius:8px;padding:10px 4px 6px;display:grid;justify-items:center;gap:4px}.icgrid button:hover{border-color:var(--sel);color:var(--sel)}.icgrid small{font-size:10px;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vi{display:none}
+@media (max-width:760px){
+  .app{grid-template-rows:50px minmax(0,1fr) 62px;grid-template-columns:minmax(0,1fr)}
+  .app>main.stage{grid-column:1;grid-row:2}
+  .app>nav.rail{grid-column:1;grid-row:3;flex-direction:row;justify-content:space-around;border-left:0;border-top:1px solid var(--ln);padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:0;overflow-x:auto}
+  .rail button{flex:1;min-width:52px;padding:6px 0 4px;font-size:10.5px}
+  .app>aside{position:fixed;left:0;right:0;bottom:62px;height:min(54vh,520px);z-index:40;border-left:0;border-top:1px solid var(--ln);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.25);padding:26px 14px 40px!important}
+  .app>aside::before{content:'';position:sticky;top:-18px;display:block;width:40px;height:5px;border-radius:5px;background:var(--ln);margin:-16px auto 12px}
+  body:not(.sheet) .app>aside{display:none}
+  body.sheet #sheetX{display:grid;position:fixed;right:10px;bottom:calc(62px + min(54vh,520px) - 44px);z-index:41;width:34px;height:34px;border-radius:50%;border:1px solid var(--ln);background:var(--ui2);place-items:center;font-size:16px}
+  body.sheet main.stage{padding-bottom:min(54vh,520px)}
+  header{gap:4px;padding:0 6px;overflow-x:auto;scrollbar-width:none}header::-webkit-scrollbar{display:none}
+  #siteName{display:none}select.sel{max-width:104px}.vt{display:none}.vi{display:block}
+  #addPage{font-size:0}#addPage::before{content:'+';font-size:20px}
+  .seg.hide-s{display:flex!important}.seg button{padding:6px 8px}
+  #addPage{padding:0 6px}.btn2{padding:0 10px;height:34px}
+  .zoom,.hint{display:none!important}
+  .tag{font-size:13px}.tag button{height:30px;min-width:32px}
+  .h{width:22px;height:22px;margin:-11px 0 0 -11px}
+  #frame.edit:not(.mob) .el{touch-action:none}
+  .libcard .th{height:110px}.libcard .th .site{transform:scale(.2)}
+}
 </style>
 <script src="lib.js"></script>
 <script src="importer.js"></script>
+<script src="icons-lucide.js"></script>
 </head>
 <body>
 <div class="app">
@@ -203,7 +233,7 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
       <button class="ib" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
       <button class="ib" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
       <span class="sep hide-s"></span>
-      <span class="seg hide-s" role="group" aria-label="Canvas width"><button id="vD" aria-pressed="true">Desktop</button><button id="vM" aria-pressed="false">Phone</button></span>
+      <span class="seg hide-s" role="group" aria-label="Canvas width"><button id="vD" aria-pressed="true" title="Desktop"><svg class="vi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg><span class="vt">Desktop</span></button><button id="vM" aria-pressed="false" title="Phone"><svg class="vi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="3" width="10" height="18" rx="2"/></svg><span class="vt">Phone</span></button></span>
     </span>
     <span class="grow"></span>
     <span class="saved hide-s" id="saved">Saved in this browser</span>
@@ -216,6 +246,7 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
   <aside class="insp" id="insp" hidden></aside>
   <aside class="drawer" id="drawer"></aside>
   <nav class="rail" role="tablist" aria-label="Panels" id="rail"></nav>
+  <button id="sheetX" aria-label="Close panel">✕</button>
 </div>
 <div class="zoom"><button class="ib" id="zOut" aria-label="Zoom out">−</button><span id="zLbl">Fit</span><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zFit">Fit</button></div>
 <div class="hint" id="hint"><b>Drag</b> sections and elements from the right-hand panel onto the page. <b>Double-click</b> any text to edit it. Drop a photo on any picture to swap it.</div>

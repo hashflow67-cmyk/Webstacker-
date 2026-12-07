@@ -62,7 +62,7 @@ function renderCanvas(){
   layout();
 }
 function layout(){
-  const fw = view === 'desktop' ? 1200 : 390; const avail = stage.clientWidth - 64;
+  const fw = view === 'desktop' ? 1200 : 390; const avail = stage.clientWidth - (isPhone() ? 20 : 64);
   scale = zoom === 'fit' ? Math.min(1, avail / fw) : zoom;
   frame.style.transform = `scale(${scale})`;
   fwrap.style.width = fw * scale + 'px'; fwrap.style.height = frame.offsetHeight * scale + 'px';
@@ -81,9 +81,9 @@ function drawOv(){
   if(sel){
     const sn = frame.querySelector(`[data-sid="${sel.sid}"]`);
     if(sn && !sel.eid){ const r = rel(sn), s = secById(sel.sid), d = SECTIONS[s.type]; const idx = page().sections.indexOf(s);
-      h += `<div class="box sec" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(d.name)}</b><button data-act="up" title="Move up" ${idx ? '' : 'disabled'}>↑</button><button data-act="down" title="Move down">↓</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`; }
+      h += `<div class="box sec" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(d.name)}</b>${isPhone() ? '<button data-act="props">Edit</button>' : ''}<button data-act="up" title="Move up" ${idx ? '' : 'disabled'}>↑</button><button data-act="down" title="Move down">↓</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`; }
     if(sel.eid){ const en = frame.querySelector(`[data-eid="${sel.eid}"]`); if(en){ const r = rel(en), el = elById(sel.sid, sel.eid);
-      h += `<div class="box" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(ELEMENTS[el.kind].name)}</b><button data-act="front" title="Bring forward">Up</button><button data-act="back" title="Send backward">Down</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`;
+      h += `<div class="box" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><div class="tag${r.y < 34 ? ' in' : ''}"><b>${esc(ELEMENTS[el.kind].name)}</b>${isPhone() ? '<button data-act="props">Edit</button>' : ''}<button data-act="front" title="Bring forward">Up</button><button data-act="back" title="Send backward">Down</button><button data-act="dup" title="Duplicate">Copy</button><button data-act="del" title="Delete">Delete</button></div></div>`;
       if(view === 'desktop'){ const hs = TEXTY.includes(el.kind) ? ['w','e','nw','ne','sw','se'] : ['n','s','w','e','nw','ne','sw','se'];
         const pos = {n:[.5,0],s:[.5,1],w:[0,.5],e:[1,.5],nw:[0,0],ne:[1,0],sw:[0,1],se:[1,1]};
         for(const k of hs) h += `<i class="h" data-h="${k}" style="left:${r.x + r.w * pos[k][0]}px;top:${r.y + r.h * pos[k][1]}px;cursor:${k}-resize"></i>`; } } }
@@ -131,6 +131,38 @@ function renderRail(){
 ''; showPanel();
 }
 function thumbSite(html){ return `<div class="site" style="${themeVars(site.theme)}">${html}</div>`; }
+let elIcQ = '';
+const POPULAR = ['star','heart','check','arrow','phone','mail','map-pin','calendar','clock','shopping-bag','cart','music','camera','video','play','user','users','bolt','gift','globe','instagram','youtube','message-circle','chart-line','trending-up','shield-check','truck','coffee','sparkles','sun','moon','leaf','home','search','bell','lock','route','map','alert','sos'];
+function elIconsHTML(){ const q = elIcQ.trim().toLowerCase(), tags = typeof LUCIDE_TAGS === 'object' ? LUCIDE_TAGS : {};
+  const all = Object.keys(ICONS); const keys = q ? [...all.filter(k => k.includes(q)), ...all.filter(k => !k.includes(q) && (tags[k] || '').includes(q))].slice(0, 60) : POPULAR.filter(k => ICONS[k]);
+  return keys.length ? keys.map(k => `<div class="et" style="height:48px" data-lib="element" data-type="icon" data-icon="${k}" title="${k}">${icon(k, 20)}</div>`).join('') : '<p class="sub" style="grid-column:1/-1">No icons match.</p>'; }
+/* free photo search: Openverse needs no key; Unsplash, Pexels and Pixabay need the user's own free key */
+const PROV = {
+  openverse:{name:'Openverse', key:false, note:'Creative Commons and public-domain photos (commercial use filter on). Each photo has its own licence: keep the credit shown.'},
+  unsplash:{name:'Unsplash', key:true, keyUrl:'https://unsplash.com/developers', note:'Free under the Unsplash License. Credit the photographer. Needs a free access key.'},
+  pexels:{name:'Pexels', key:true, keyUrl:'https://www.pexels.com/api/', note:'Free under the Pexels License. Credit is appreciated. Needs a free API key.'},
+  pixabay:{name:'Pixabay', key:true, keyUrl:'https://pixabay.com/api/docs/', note:'Free under the Pixabay Content License. Needs a free API key. Photos are copied into your uploads because Pixabay does not allow hotlinking.'},
+};
+const ps = {prov:'openverse', q:'', res:[], msg:'', busy:false};
+const pkey = p => { try { return localStorage.getItem('ws-key-' + p) || ''; } catch(e) { return ''; } };
+async function photoSearch(){
+  const p = ps.prov, q = ps.q.trim(); if(!q) return; const k = pkey(p);
+  if(PROV[p].key && !k){ ps.msg = `Add your free ${PROV[p].name} key first.`; renderDrawer(); return; }
+  ps.busy = true; ps.msg = 'Searching…'; renderDrawer(); const e = encodeURIComponent(q);
+  try {
+    let r, j;
+    if(p === 'openverse'){ r = await fetch(`https://api.openverse.org/v1/images/?q=${e}&page_size=24&license_type=commercial`); j = await r.json(); ps.res = (j.results || []).map(x => ({thumb:x.thumbnail || x.url, full:x.url, credit:`${x.title || 'Photo'} by ${x.creator || 'unknown'}, ${(x.license || '').toUpperCase()} ${x.license_version || ''}`.trim(), link:x.foreign_landing_url})); }
+    if(p === 'unsplash'){ r = await fetch(`https://api.unsplash.com/search/photos?query=${e}&per_page=24`, {headers:{Authorization:'Client-ID ' + k}}); j = await r.json(); ps.res = (j.results || []).map(x => ({thumb:x.urls.small, full:x.urls.regular, credit:`Photo by ${x.user.name} on Unsplash`, link:x.links.html})); }
+    if(p === 'pexels'){ r = await fetch(`https://api.pexels.com/v1/search?query=${e}&per_page=24`, {headers:{Authorization:k}}); j = await r.json(); ps.res = (j.photos || []).map(x => ({thumb:x.src.medium, full:x.src.large2x || x.src.large, credit:`Photo by ${x.photographer} on Pexels`, link:x.url})); }
+    if(p === 'pixabay'){ r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(k)}&q=${e}&image_type=photo&per_page=24&safesearch=true`); j = await r.json(); ps.res = (j.hits || []).map(x => ({thumb:x.webformatURL, full:x.largeImageURL, credit:`Image by ${x.user} from Pixabay`, link:x.pageURL, copy:true})); }
+    if(!r.ok) throw new Error(r.status);
+    ps.msg = ps.res.length ? `${ps.res.length} results. Drag one onto the page, or tap to add it.` : 'No photos found. Try another word.';
+  } catch(err) { ps.res = []; ps.msg = 'Photo search could not reach the internet here. Inside the Claude viewer every outside request is blocked: open Web Stacker in a normal browser tab (or your exported copy) to search.'; }
+  ps.busy = false; renderDrawer();
+}
+async function copyToUploads(url, credit){
+  try { const b = await (await fetch(url)).blob(); const f = new File([b], (credit || 'photo').replace(/\W+/g, '-').slice(0, 40) + '.jpg', {type:b.type || 'image/jpeg'}); readFiles([f]); } catch(e) { toast('That photo could not be copied here. Try it in a normal browser tab.'); }
+}
 function renderDrawer(){
   const d = $('#drawer'); let h = '';
   if(tab === 'templates'){
@@ -148,12 +180,17 @@ function renderDrawer(){
     const g = {heading:'<span class="g" style="font:400 26px Anton,Impact">Aa</span>', text:'<span class="g">¶ Text</span>', button:'<span class="g" style="background:#a6d83a;color:#10140a;border-radius:99px;padding:4px 12px">Button</span>', badge:'<span class="g">● Chip</span>', image:'<span class="g">▣</span>', phone:'<span class="g" style="border:2px solid;border-radius:6px;width:18px;height:30px;display:block"></span>', depth:'<span class="g" style="font:400 18px Anton">DEPTH</span>', shape:'<span class="g" style="width:30px;height:30px;border-radius:8px;background:currentColor;display:block"></span>', icon:'<span class="g">★</span>', divider:'<span class="g" style="width:44px;height:3px;background:currentColor;display:block"></span>', title:'<span class="g" style="font:400 24px Anton,Impact;color:transparent;-webkit-text-stroke:1px currentColor">TITLE</span>', carousel:'<span class="g">‹ ▭ ›</span>', video:'<span class="g" style="width:40px;height:26px;border-radius:5px;background:currentColor;display:grid;place-items:center"><i style="border-left:9px solid var(--ui2);border-top:6px solid transparent;border-bottom:6px solid transparent"></i></span>', parallax:'<span class="g">⇅ ▣</span>'};
     h = `<h3 class="pt">Elements</h3><p class="sub">Drop anywhere on any section. They snap to the centre and to each other, and stack neatly on phones.</p><div class="eg">` +
       Object.entries(ELEMENTS).map(([k, e]) => `<div class="et" data-lib="element" data-type="${k}" tabindex="0">${g[k]}<span>${esc(e.name)}</span></div>`).join('') + `</div>
-      <p class="grp">Icons</p><div class="eg" style="grid-template-columns:repeat(5,1fr)">${Object.keys(ICONS).map(k => `<div class="et" style="height:48px" data-lib="element" data-type="icon" data-icon="${k}" title="${k}">${icon(k, 20)}</div>`).join('')}</div>`;
+      <p class="grp">Icons</p><input class="icq" id="elIcQ" placeholder="Search ${Object.keys(ICONS).length.toLocaleString()} free icons" value="${esc(elIcQ)}" autocomplete="off"><div class="eg" id="elIcons" style="grid-template-columns:repeat(5,1fr)">${elIconsHTML()}}</div>`;
   }
   if(tab === 'photos'){
     h = `<h3 class="pt">Photos</h3><p class="sub">Drag a photo onto any picture to swap it, or onto empty space to add it.</p>
       <label class="drop" id="dropZone" tabindex="0">Upload your images<br><small>PNG, JPG, WebP or GIF. Kept in this browser.</small></label>
       ${allUploads().length ? `<p class="grp">Your uploads</p><div class="imgs">${allUploads().map(u => `<button class="im" data-lib="image" data-ref="up:${u.id}" style="background-image:url('${u.src}')" title="${esc(u.label)}"></button>`).join('')}</div>` : ''}
+      <p class="grp">Free photo search</p><div class="psr"><select id="psProv" class="sel">${Object.entries(PROV).map(([k, x]) => `<option value="${k}"${ps.prov === k ? ' selected' : ''}>${x.name}</option>`).join('')}</select><input id="psQ" class="icq" style="margin:0" placeholder="Search photos" value="${esc(ps.q)}"><button class="btn2 sm" id="psGo"${ps.busy ? ' disabled' : ''}>Search</button></div>
+      ${PROV[ps.prov].key ? `<input id="psKey" class="icq" type="password" placeholder="Your ${PROV[ps.prov].name} key (saved in this browser)" value="${esc(pkey(ps.prov))}"><p class="sub">Get a free key at <a href="${PROV[ps.prov].keyUrl}" target="_blank" rel="noopener">${PROV[ps.prov].keyUrl.replace(/^https:\/\//, '')}</a>.</p>` : ''}
+      <p class="sub">${esc(PROV[ps.prov].note)}</p>${ps.msg ? `<p class="sub"><b>${esc(ps.msg)}</b></p>` : ''}
+      ${ps.res.length ? `<div class="imgs">${ps.res.map((x, i) => x.copy ? `<button class="im" data-pscopy="${i}" style="background-image:url('${esc(x.thumb)}')" title="${esc(x.credit)}"></button>` : `<button class="im" data-lib="image" data-ref="${esc(x.full)}" style="background-image:url('${esc(x.thumb)}')" title="${esc(x.credit)}"></button>`).join('')}</div><p class="sub">Hover a photo to see its credit. Put credits in your footer when the licence asks for it.</p>` : ''}
+      <p class="grp">Backgrounds</p><p class="sub">Drawn in your theme colours, so they change when the theme changes. Drop one on a section background or any picture.</p><div class="imgs">${Object.entries(BGS).map(([k, l]) => `<button class="im" data-lib="image" data-ref="bg:${k}" style="background-image:url('${src('bg:' + k, site)}')" title="${esc(l)}"></button>`).join('')}</div>
       <p class="grp">Sample photos</p><div class="imgs">${Object.entries(A).map(([k, x]) => `<button class="im" data-lib="image" data-ref="asset:${k}" style="background-image:url('${IMG + x.f}.webp')" title="${esc(x.l)}"></button>`).join('')}</div>
       <p class="sub" style="margin-top:12px">Sample photos are for trying layouts only. Swap in your own before publishing.</p>`;
   }
@@ -195,12 +232,22 @@ function colorField(path, val, label){
 function imgField(path, val, label){
   return `<div class="f"><span>${label}</span><div class="imgf${focusField === path ? ' flash' : ''}" data-imgf="${path}"><span class="pv" style="background-image:url('${esc(src(val, site))}')"></span><button class="btn2 sm" data-pick="${path}">Change</button>${val ? `<button class="btn2 sm" data-clear="${path}">Remove</button>` : ''}</div></div>`;
 }
+function iconField(path, v, label){ return `<div class="f"><span>${esc(label)}</span><button class="btn2 icpick" data-icpick="${esc(path)}">${icon(v, 18)}<span>${esc(v)}</span><small>Change</small></button></div>`; }
+function iconDlg(path){
+  openDlg(`<h2>Choose an icon</h2><p class="sub">${Object.keys(ICONS).length.toLocaleString()} icons from Lucide (ISC licence, free for any use). Search by name or meaning.</p><input id="icQ" class="icq" placeholder="Search icons, e.g. phone, music, chart" autocomplete="off"><div class="icgrid" id="icG"></div><div class="acts"><button class="btn2" id="dNo">Cancel</button></div>`);
+  const tags = typeof LUCIDE_TAGS === 'object' ? LUCIDE_TAGS : {};
+  const draw = () => { const q = $('#icQ').value.trim().toLowerCase(); const all = Object.keys(ICONS); const keys = (q ? [...all.filter(k => k.includes(q)), ...all.filter(k => !k.includes(q) && (tags[k] || '').includes(q))] : all).slice(0, 240);
+    $('#icG').innerHTML = keys.length ? keys.map(k => `<button data-ic="${k}" title="${k}">${icon(k, 24)}<small>${k}</small></button>`).join('') : '<p class="sub">No icons match.</p>'; };
+  $('#icQ').oninput = draw; draw(); $('#dNo').onclick = closeDlg;
+  $('#icG').onclick = e => { const b = e.target.closest('[data-ic]'); if(!b) return; const tg = selTarget(); closeDlg(); if(!tg) return; focusField = path; change(() => setPath(tg, path, b.dataset.ic)); };
+}
 function fieldHTML(f, base, v){
   const path = base + f.k, id = 'f_' + path.replace(/\W/g, '_');
   if(f.t === 'img') return imgField(path, v, esc(f.l));
   if(f.t === 'area') return `<div class="f"><label for="${id}">${esc(f.l)}</label><textarea id="${id}" data-path="${path}">${esc(v)}</textarea></div>`;
   if(f.t === 'num') return `<div class="f"><label for="${id}">${esc(f.l)}</label><input type="number" id="${id}" data-path="${path}" data-num value="${esc(v)}" step="${f.step || 1}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''}></div>`;
   if(f.t === 'bool') return `<div class="f"><label><input type="checkbox" data-path="${path}" data-bool ${v ? 'checked' : ''}> ${esc(f.l)}</label></div>`;
+  if(f.t === 'select' && f.k === 'icon') return iconField(path, v, f.l);
   if(f.t === 'select') return `<div class="f"><label for="${id}">${esc(f.l)}</label><select id="${id}" data-path="${path}">${f.opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
   if(f.t === 'list'){
     const showable = ['depthStage','phoneTour'].includes(secById(sel.sid).type);
@@ -248,7 +295,7 @@ function renderInsp(){
     if('fit' in p) h += `<div class="f"><span>Fit</span><div class="seg">${['cover','contain'].map(o => `<button data-set="props.fit" data-v="${o}" aria-pressed="${p.fit === o}">${o === 'cover' ? 'Fill box' : 'Whole image'}</button>`).join('')}</div></div>`;
     if('shape' in p) h += `<div class="f"><span>Shape</span><div class="seg">${['rect','circle'].map(o => `<button data-set="props.shape" data-v="${o}" aria-pressed="${p.shape === o}">${o === 'rect' ? 'Rectangle' : 'Circle'}</button>`).join('')}</div></div>`;
     if('radius' in p) h += `<div class="f"><label for="eRad">Corners: ${p.radius}px</label><input type="range" id="eRad" min="0" max="240" data-path="props.radius" data-num value="${p.radius}"></div>`;
-    if('icon' in p) h += `<div class="f"><label for="eIcon">Icon</label><select id="eIcon" data-path="props.icon">${Object.keys(ICONS).map(k => `<option${k === p.icon ? ' selected' : ''}>${k}</option>`).join('')}</select></div>`;
+    if('icon' in p) h += iconField('props.icon', p.icon, 'Icon');
     h += `<div class="f"><label for="eOp">Opacity: ${Math.round((p.opacity == null ? 1 : p.opacity) * 100)}%</label><input type="range" id="eOp" min="0.1" max="1" step="0.05" data-path="props.opacity" data-num value="${p.opacity == null ? 1 : p.opacity}"></div>
       <p class="grp">Animation</p><div class="f"><select id="eAnim">${[['none','None'],['fade','Fade in'],['rise','Rise in'],['zoom','Zoom in'],['pop','Pop in'],['slide','Slide in from left'],['parallax','Parallax while scrolling']].map(([k, l]) => `<option value="${k}"${an.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
       ${an.type === 'parallax' ? `<div class="f"><label for="eSp">Speed: ${an.speed || .1}</label><input type="range" id="eSp" min="-0.4" max="0.4" step="0.02" data-path="anim.speed" data-num value="${an.speed || .1}"></div>` : an.type !== 'none' ? `<div class="f"><label for="eDl">Delay: ${an.delay || 0}s</label><input type="range" id="eDl" min="0" max="1.2" step="0.1" data-path="anim.delay" data-num value="${an.delay || 0}"></div>` : ''}
@@ -262,8 +309,12 @@ function selTarget(){ if(!sel) return null; return sel.eid ? elById(sel.sid, sel
 
 /* ---------- actions ---------- */
 function select(s){ sel = s; focusField = null; if(editing) endEdit(); if(s && tab !== 'edit' && tab !== 'layers'){ tab = 'edit'; renderRail(); } drawOv(); renderInsp(); if(tab === 'layers') renderDrawer(); showPanel(); }
-function showPanel(){ $('#insp').hidden = tab !== 'edit'; $('#drawer').hidden = tab === 'edit'; }
+function showPanel(){ $('#insp').hidden = tab !== 'edit'; $('#drawer').hidden = tab === 'edit'; document.body.classList.toggle('sheet', sheet); }
+const isPhone = () => matchMedia('(max-width:760px)').matches;
+let sheet = false;
+$('#sheetX').onclick = () => { sheet = false; showPanel(); };
 function act(kind){
+  if(kind === 'props'){ tab = 'edit'; sheet = true; renderRail(); renderInsp(); return; }
   if(!sel) return; const secs = page().sections;
   if(sel.eid){
     const s = secById(sel.sid), e = elById(sel.sid, sel.eid);
@@ -377,8 +428,12 @@ frame.addEventListener('pointerleave', () => { hoverSid = null; if(!drag) drawOv
 stage.addEventListener('pointerdown', e => { if(e.target === stage || e.target === fwrap) select(null); });
 
 /* inline text editing (double-click) */
-frame.addEventListener('dblclick', e => {
-  const t = e.target.closest('[data-f],[data-ef]'); if(!t) return;
+frame.addEventListener('dblclick', e => startEdit(e.target.closest('[data-f],[data-ef]')));
+let tapT = null;
+frame.addEventListener('pointerdown', e => { if(e.pointerType !== 'mouse'){ const t = e.target.closest('[data-f],[data-ef]'); const sn = t && t.closest('.sec'), en = t && t.closest('.el'); tapT = t && sel && sel.sid === sn.dataset.sid && (sel.eid || null) === (en ? en.dataset.eid : null) && !editing ? {t, x:e.clientX, y:e.clientY} : null; } }, true);
+frame.addEventListener('pointerup', e => { if(tapT && e.pointerType !== 'mouse' && Math.hypot(e.clientX - tapT.x, e.clientY - tapT.y) < 8 && !(drag && drag.moved)){ const t = tapT.t; tapT = null; setTimeout(() => startEdit(t), 0); } else tapT = null; }, true);
+function startEdit(t){
+  if(!t || editing) return;
   const sn = t.closest('.sec'), en = t.closest('.el'); const sid = sn.dataset.sid, eid = en ? en.dataset.eid : null;
   if(!sel || sel.sid !== sid || (sel.eid || null) !== eid) select(eid ? {sid, eid} : {sid});
   editing = {node:t, sid, eid, path:t.dataset.f ? 'props.' + t.dataset.f : 'props.text', before:t.textContent};
@@ -388,7 +443,7 @@ frame.addEventListener('dblclick', e => {
   t.addEventListener('blur', endEdit, {once:true});
   t.addEventListener('keydown', k => { if(k.key === 'Escape'){ t.textContent = editing.before; t.blur(); } if(k.key === 'Enter' && !k.shiftKey && !(editing.eid && editing.path === 'props.text' && elById(editing.sid, editing.eid).kind === 'text')){ k.preventDefault(); t.blur(); } });
   t.addEventListener('input', () => layout());
-});
+}
 function endEdit(){
   if(!editing) return; const ed = editing; editing = null; ed.node.removeAttribute('contenteditable');
   let v = ed.node.innerText.replace(/\n{3,}/g, '\n\n').trim(); if(ed.path.endsWith('.q')) v = v.replace(/^“|”$/g, '');
@@ -400,7 +455,7 @@ function endEdit(){
 /* ---------- drag from the library (sections, elements, photos) ---------- */
 let ldrag = null;
 document.addEventListener('pointerdown', e => {
-  const it = e.target.closest('[data-lib]'); if(!it || e.button !== 0) return;
+  const it = e.target.closest('[data-lib]'); if(!it || e.button !== 0 || e.pointerType === 'touch') return;
   ldrag = {kind:it.dataset.lib, type:it.dataset.type, ref:it.dataset.ref, icon:it.dataset.icon, sx:e.clientX, sy:e.clientY, started:false, label:it.dataset.lib === 'section' ? SECTIONS[it.dataset.type].name : it.dataset.lib === 'image' ? 'Photo' : ELEMENTS[it.dataset.type].name};
   e.preventDefault();
 });
@@ -447,8 +502,10 @@ function dropTarget(cx, cy){
 }
 
 /* ---------- drawer and inspector events ---------- */
-$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; tab = b.dataset.tab; renderRail(); if(tab === 'edit') renderInsp(); else renderDrawer(); showPanel(); });
+$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; if(isPhone()){ if(sheet && tab === b.dataset.tab){ sheet = false; showPanel(); return; } sheet = true; } tab = b.dataset.tab; renderRail(); if(tab === 'edit') renderInsp(); else renderDrawer(); showPanel(); });
 $('#drawer').addEventListener('click', e => {
+  if(e.target.closest('#psGo')){ ps.q = $('#psQ').value; photoSearch(); return; }
+  const pc = e.target.closest('[data-pscopy]'); if(pc){ const x = ps.res[+pc.dataset.pscopy]; copyToUploads(x.full, x.credit); return; }
   const u = e.target.closest('[data-usetpl]'), ad = e.target.closest('[data-addtpl]'), th = e.target.closest('[data-theme]'), ls = e.target.closest('[data-ls]'), lm = e.target.closest('[data-lmove]');
   if(u){ const k = u.dataset.usetpl; confirmDlg(`Use “${TEMPLATES[k].name}” for this page?`, 'This replaces the sections on this page and the site theme. You can undo it.', 'Use template', () => change(() => { const t = TEMPLATES[k]; page().sections = t.build(); site.theme = Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : site.theme.radius}); sel = null; })); }
   if(ad){ const t = TEMPLATES[ad.dataset.addtpl]; change(() => { page().sections.push(...t.build()); }); toast(`${t.name}: sections added at the end`); }
@@ -463,12 +520,17 @@ $('#drawer').addEventListener('click', e => {
   if(ls){ select(ls.dataset.le ? {sid:ls.dataset.ls, eid:ls.dataset.le} : {sid:ls.dataset.ls}); frame.querySelector(`[data-${ls.dataset.le ? 'eid' : 'sid'}="${ls.dataset.le || ls.dataset.ls}"]`)?.scrollIntoView({block:'center', behavior:'smooth'}); }
   if(e.target.closest('#dropZone')) $('#fileIn').click();
 });
+$('#drawer').addEventListener('keydown', e => { if(e.target.id === 'psQ' && e.key === 'Enter'){ ps.q = e.target.value; photoSearch(); } });
 $('#drawer').addEventListener('input', e => {
+  if(e.target.id === 'elIcQ'){ elIcQ = e.target.value; $('#elIcons').innerHTML = elIconsHTML(); return; }
+  if(e.target.id === 'psQ'){ ps.q = e.target.value; return; }
+  if(e.target.id === 'psKey'){ try { localStorage.setItem('ws-key-' + ps.prov, e.target.value.trim()); } catch(err) {} return; }
   const t = e.target;
   if(t.dataset.tc){ site.theme[t.dataset.tc] = t.value; site.theme.key = 'custom'; applyTheme(frame); save(); }
   if(t.id === 'rad'){ site.theme.radius = +t.value; t.previousElementSibling.textContent = `Corner radius: ${t.value}px`; applyTheme(frame); save(); }
 });
 $('#drawer').addEventListener('change', e => {
+  if(e.target.id === 'psProv'){ ps.prov = e.target.value; ps.res = []; ps.msg = ''; renderDrawer(); return; }
   const t = e.target; if(t.dataset.tc || t.id === 'rad'){ undoS.push(JSON.stringify(site)); renderDrawer(); layout(); }
   if(t.id === 'fontSel') change(() => { site.theme.font = t.value; });
   if(t.id === 'gBase'){ gen.base = t.value; } if(t.id === 'gHarm'){ gen.harmony = t.value; } if(t.id === 'gFont'){ gen.font = t.value; }
@@ -508,6 +570,7 @@ insp.addEventListener('change', e => {
   if(t.id === 'pTitle' || t.id === 'pSlug') renderTop();
 });
 insp.addEventListener('click', e => {
+  const ip = e.target.closest('[data-icpick]'); if(ip){ e.preventDefault(); return iconDlg(ip.dataset.icpick); }
   const b = e.target.closest('button'); if(!b) return; const tg = selTarget();
   if(b.dataset.act) return act(b.dataset.act);
   if(b.id === 'dupPage'){ const p = clone(page()); p.id = uid('p'); p.title += ' copy'; p.slug += '-copy'; p.sections.forEach(s => { s.id = uid('s'); (s.elements || []).forEach(x => x.id = uid('e')); }); change(() => { site.pages.push(p); pageId = p.id; sel = null; }); return; }
@@ -530,7 +593,7 @@ modal.addEventListener('pointerdown', e => { if(e.target === modal) closeDlg(); 
 function confirmDlg(title, body, ok, fn){ openDlg(`<h2>${esc(title)}</h2><p class="sub">${esc(body)}</p><div class="acts"><button class="btn2 pri" id="dOk">${esc(ok)}</button><button class="btn2" id="dNo">Cancel</button></div>`); $('#dOk').onclick = () => { closeDlg(); fn(); }; $('#dNo').onclick = closeDlg; }
 function pickImage(path){
   pending = path;
-  const all = [...allUploads().map(u => ['up:' + u.id, u.src, u.label]), ...Object.entries(A).map(([k, x]) => ['asset:' + k, IMG + x.f + '.webp', x.l])];
+  const all = [...allUploads().map(u => ['up:' + u.id, u.src, u.label]), ...Object.entries(BGS).map(([k, l]) => ['bg:' + k, src('bg:' + k, site), 'Background: ' + l]), ...Object.entries(A).map(([k, x]) => ['asset:' + k, IMG + x.f + '.webp', x.l])];
   openDlg(`<h2>Choose an image</h2><p class="sub">Cut-outs are images with a transparent background; they sit in front of the big word.</p><div class="acts"><button class="btn2" id="dUp">Upload from your device</button><button class="btn2" id="dNo">Cancel</button></div><div class="pick">${all.map(([r, s, l]) => `<button class="chk" data-ref="${esc(r)}" title="${esc(l)}"><span style="background-image:url('${esc(s)}')"></span></button>`).join('')}</div>`);
   $('#dNo').onclick = closeDlg; $('#dUp').onclick = () => $('#fileIn').click();
   dlg.querySelector('.pick').onclick = e => { const b = e.target.closest('[data-ref]'); if(!b) return; const p = pending; closeDlg(); setImg(p, b.dataset.ref); };
@@ -612,6 +675,7 @@ function ago(t){ const m = Math.round((Date.now() - t) / 60000); if(m < 1) retur
 function loadProj(id){ const raw = memOnly[id] ? JSON.parse(memOnly[id]) : store.get(PK(id)); return raw && raw.pages ? raw : null; }
 function openProject(id, data){
   const s = data || loadProj(id); if(!s){ toast('That project could not be opened.'); return; }
+  if(isPhone()){ view = 'mobile'; sheet = false; }
   projId = id; site = s; site.uploads = site.uploads || []; pageId = site.pages[0].id; sel = null; undoS.length = redoS.length = 0; updUndo();
   for(const k in slides) delete slides[k];
   tab = 'sections'; renderRail(); home.hidden = true; renderAll(); stage.scrollTop = 0; requestAnimationFrame(layout);
