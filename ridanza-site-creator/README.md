@@ -22,7 +22,10 @@ A no-code, no-AI, drag-and-drop website builder whose building blocks come from 
 - **Inspector** (right): every field of the selected section, list items (scenes, steps, tiles, questions)
   with add, remove and reorder; for elements: text, size, font, align, colour, link, corners, opacity,
   animation (fade, rise, zoom, pop, slide, parallax) and exact position.
-- **Theme**: four palettes, every colour editable, four font pairs, corner radius.
+- **Theme**: a theme generator (main colour + harmony: complementary, analogous, triad, split, one colour; dark or light; 12 font pairings; "Surprise me" and six fresh ideas at a time, with accent contrast kept readable), four ready-made palettes, every colour editable, corner radius.
+- **Widgets**: Title (solid, outline, accent, gradient, highlight), Carousel (auto-advancing, arrows, dots), Video (YouTube, Vimeo or .mp4, plays on click in the published page), Parallax image.
+- **Transitions**: a Transition divider section (wave, slant, curve, zigzag, peaks, fade) and nine section entrances (fade up, fade, zoom, slide left or right, blur, wipe, curtain).
+- **Parallax**: any section can take a background image that scrolls slower than the page, with depth and tint; elements can also use a parallax animation.
 - **Pages**: add, duplicate, rename, delete. **Layers** lists sections and their elements.
 - **Desktop / Phone** canvas, zoom, undo and redo (80 steps), autosave to this browser.
 - **Preview** plays the scroll scenes; **Export** gives one HTML file per page (images packed in),

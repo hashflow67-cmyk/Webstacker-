@@ -4,7 +4,7 @@
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const LIST = 'ws-projects', PK = id => 'ws-proj-' + id;
-const TEXTY = ['heading','text','button','badge'];
+const TEXTY = ['heading','text','button','badge','title'];
 
 { const st = document.createElement('style'); st.textContent = SITE_CSS; document.head.prepend(st); }
 
@@ -93,6 +93,29 @@ function drawOv(){
   ov.innerHTML = h;
 }
 
+
+/* ---------- theme generator: colour harmonies + font pairings ---------- */
+const HARMS = [['complementary','Complementary'],['analogous','Analogous'],['triad','Triad'],['split','Split complementary'],['mono','One colour']];
+const gen = {base:'#a6d83a', harmony:'complementary', mode:'dark', font:'ridanza', ideas:[]};
+function hexToHsl(hex){ let r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; if(mx !== mn){ const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s * 100, l * 100]; }
+function hsl(h, s, l){ h = ((h % 360) + 360) % 360; s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); }
+function lum(hex){ const c = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function makePalette(base, harmony, mode){
+  const [h, s] = hexToHsl(base); const sh = {complementary:h + 180, analogous:h + 30, triad:h + 120, split:h + 150, mono:h}[harmony] ?? h;
+  const ss = Math.min(s, 40), dark = mode === 'dark';
+  const p = dark ? {bg:hsl(sh, ss * .55, 7), surface:hsl(sh, ss * .5, 11), tile:hsl(sh, ss * .45, 15), text:hsl(sh, 15, 94), muted:hsl(sh, 8, 68), line:hsl(sh, ss * .4, 21)}
+                 : {bg:hsl(sh, ss * .7, 97), surface:'#ffffff', tile:hsl(sh, ss * .6, 92), text:hsl(sh, 30, 10), muted:hsl(sh, 10, 38), line:hsl(sh, ss * .5, 85)};
+  let L = hexToHsl(base)[2], acc = base, tries = 0; // keep the accent readable on the background
+  while(contrast(acc, p.bg) < 3 && tries++ < 30){ L += dark ? 2 : -2; acc = hsl(h, Math.max(s, 55), Math.max(5, Math.min(95, L))); }
+  p.accent = acc; p.accentText = contrast(acc, '#111111') >= contrast(acc, '#ffffff') ? '#111111' : '#ffffff';
+  p.name = 'Generated'; return p;
+}
+function randomIdea(){ const f = Object.keys(FONTS), hm = HARMS.map(x => x[0]); const base = hsl(Math.random() * 360, 55 + Math.random() * 35, 45 + Math.random() * 15); const harmony = hm[Math.floor(Math.random() * hm.length)], mode = Math.random() < .5 ? 'dark' : 'light'; return {base, harmony, mode, font:f[Math.floor(Math.random() * f.length)], pal:makePalette(base, harmony, mode)}; }
+function applyGen(base, harmony, mode, font){ change(() => { site.theme = Object.assign(makePalette(base, harmony, mode), {key:'gen', font, radius:site.theme.radius}); }); }
+let fontsLoaded = false;
+function loadAllFonts(){ if(fontsLoaded) return; fontsLoaded = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?' + Object.values(FONTS).filter(f => f.g).map(f => 'family=' + f.g).join('&') + '&display=swap'; document.head.append(l); }
+
 /* ---------- left rail and drawer ---------- */
 const TABS = [
   ['edit','Edit','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'],
@@ -122,7 +145,7 @@ function renderDrawer(){
         return `<div class="libcard" data-lib="section" data-type="${k}" tabindex="0"><div class="th">${thumbSite(renderSection(demo, site))}</div><div class="meta"><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></div></div>`; }).join('') + `</div>`).join('');
   }
   if(tab === 'elements'){
-    const g = {heading:'<span class="g" style="font:400 26px Anton,Impact">Aa</span>', text:'<span class="g">¶ Text</span>', button:'<span class="g" style="background:#a6d83a;color:#10140a;border-radius:99px;padding:4px 12px">Button</span>', badge:'<span class="g">● Chip</span>', image:'<span class="g">▣</span>', phone:'<span class="g" style="border:2px solid;border-radius:6px;width:18px;height:30px;display:block"></span>', depth:'<span class="g" style="font:400 18px Anton">DEPTH</span>', shape:'<span class="g" style="width:30px;height:30px;border-radius:8px;background:currentColor;display:block"></span>', icon:'<span class="g">★</span>', divider:'<span class="g" style="width:44px;height:3px;background:currentColor;display:block"></span>'};
+    const g = {heading:'<span class="g" style="font:400 26px Anton,Impact">Aa</span>', text:'<span class="g">¶ Text</span>', button:'<span class="g" style="background:#a6d83a;color:#10140a;border-radius:99px;padding:4px 12px">Button</span>', badge:'<span class="g">● Chip</span>', image:'<span class="g">▣</span>', phone:'<span class="g" style="border:2px solid;border-radius:6px;width:18px;height:30px;display:block"></span>', depth:'<span class="g" style="font:400 18px Anton">DEPTH</span>', shape:'<span class="g" style="width:30px;height:30px;border-radius:8px;background:currentColor;display:block"></span>', icon:'<span class="g">★</span>', divider:'<span class="g" style="width:44px;height:3px;background:currentColor;display:block"></span>', title:'<span class="g" style="font:400 24px Anton,Impact;color:transparent;-webkit-text-stroke:1px currentColor">TITLE</span>', carousel:'<span class="g">‹ ▭ ›</span>', video:'<span class="g" style="width:40px;height:26px;border-radius:5px;background:currentColor;display:grid;place-items:center"><i style="border-left:9px solid var(--ui2);border-top:6px solid transparent;border-bottom:6px solid transparent"></i></span>', parallax:'<span class="g">⇅ ▣</span>'};
     h = `<h3 class="pt">Elements</h3><p class="sub">Drop anywhere on any section. They snap to the centre and to each other, and stack neatly on phones.</p><div class="eg">` +
       Object.entries(ELEMENTS).map(([k, e]) => `<div class="et" data-lib="element" data-type="${k}" tabindex="0">${g[k]}<span>${esc(e.name)}</span></div>`).join('') + `</div>
       <p class="grp">Icons</p><div class="eg" style="grid-template-columns:repeat(5,1fr)">${Object.keys(ICONS).map(k => `<div class="et" style="height:48px" data-lib="element" data-type="icon" data-icon="${k}" title="${k}">${icon(k, 20)}</div>`).join('')}</div>`;
@@ -136,7 +159,18 @@ function renderDrawer(){
   }
   if(tab === 'theme'){
     const t = site.theme;
-    h = `<h3 class="pt">Theme</h3><p class="sub">Colours, fonts and corners for the whole site.</p><div class="pal">` +
+    if(!gen.ideas.length) gen.ideas = Array.from({length:6}, () => randomIdea());
+    loadAllFonts();
+    h = `<h3 class="pt">Theme</h3><p class="sub">Colours, fonts and corners for the whole site.</p>
+      <p class="grp">Theme generator</p>
+      <div class="row2"><div class="f"><label for="gBase">Main colour</label><input type="color" id="gBase" value="${gen.base}" style="width:100%;height:38px;border:1px solid var(--ln);border-radius:8px;background:none"></div>
+      <div class="f"><label for="gHarm">Colour harmony</label><select id="gHarm">${HARMS.map(([k, l]) => `<option value="${k}"${gen.harmony === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="f"><span>Mood</span><div class="seg">${['dark','light'].map(m => `<button data-gmode="${m}" aria-pressed="${gen.mode === m}">${m === 'dark' ? 'Dark' : 'Light'}</button>`).join('')}</div></div>
+      <div class="f"><label for="gFont">Font pairing</label><select id="gFont">${Object.entries(FONTS).map(([k, f]) => `<option value="${k}"${gen.font === k ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
+      <div class="acts"><button class="btn2 sm pri" id="gApply">Apply to site</button><button class="btn2 sm" id="gRand">Surprise me</button></div>
+      <p class="grp">Ideas</p><div class="pal gen">${gen.ideas.map((x, i) => `<button data-idea="${i}"><span class="sw">${['bg','surface','text','accent'].map(c => `<i style="background:${x.pal[c]}"></i>`).join('')}</span><b style="font-family:${FONTS[x.font].d};font-weight:${FONTS[x.font].w || 400};font-size:17px;display:block;line-height:1.1">${esc(FONTS[x.font].label.split(' + ')[0])}</b><small>${esc(HARMS.find(h => h[0] === x.harmony)[1])}, ${x.mode}</small></button>`).join('')}</div>
+      <div class="acts"><button class="btn2 sm" id="gMore">More ideas</button></div>
+      <p class="grp">Ready-made</p><div class="pal">` +
       Object.entries(THEMES).map(([k, x]) => `<button data-theme="${k}" aria-pressed="${t.key === k}"><span class="sw">${['bg','surface','text','accent'].map(c => `<i style="background:${x[c]}"></i>`).join('')}</span>${esc(x.name)}</button>`).join('') + `</div>
       <p class="grp">Colours</p>${['bg','surface','tile','text','muted','accent','accentText','line'].map(c => `<div class="f" style="grid-template-columns:1fr auto;align-items:center"><label for="tc-${c}">${({bg:'Background',surface:'Surface',tile:'Tile',text:'Text',muted:'Soft text',accent:'Accent',accentText:'Text on accent',line:'Lines'})[c]}</label><input type="color" id="tc-${c}" data-tc="${c}" value="${t[c]}"></div>`).join('')}
       <p class="grp">Fonts</p><div class="f"><select id="fontSel">${Object.entries(FONTS).map(([k, f]) => `<option value="${k}"${t.font === k ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
@@ -153,6 +187,7 @@ function renderDrawer(){
 }
 
 /* ---------- inspector ---------- */
+const SEC_ANIMS = [['none','None'],['rise','Fade up'],['fade','Fade'],['zoom','Zoom in'],['slideL','Slide from left'],['slideR','Slide from right'],['blur','Blur in'],['wipe','Wipe down'],['curtain','Curtain open']];
 const SWATCH = ['text','muted','accent','bg','surface','tile','line'];
 function colorField(path, val, label){
   return `<div class="f"><span>${label}</span><div class="cols">${SWATCH.map(c => `<button data-color="${path}" data-v="${c}" title="${c}" aria-pressed="${val === c}" style="background:${site.theme[c]}"></button>`).join('')}<input type="color" data-colorc="${path}" value="${/^#/.test(val) ? val : '#ffffff'}" title="Custom colour"></div></div>`;
@@ -189,20 +224,26 @@ function renderInsp(){
       <div class="acts"><button class="btn2 sm" data-act="up">Move up</button><button class="btn2 sm" data-act="down">Move down</button><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>
       ${d.fields.map(f => fieldHTML(f, 'props.', s.props[f.k])).join('')}
       <div class="row2"><div class="f"><label for="sAnchor">Link name (#)</label><input type="text" id="sAnchor" value="${esc(s.anchor || '')}" placeholder="${s.id}"></div>
-      <div class="f"><label for="sAnim">Section entrance</label><select id="sAnim">${['none','fade up'].map(o => `<option${(s.anim === 'rise' ? 'fade up' : 'none') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div></div>`;
+      <div class="f"><label for="sAnim">Transition in</label><select id="sAnim">${SEC_ANIMS.map(([k, l]) => `<option value="${k}"${(s.anim || 'none') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <p class="grp">Parallax background</p>${imgField('bgImg', s.bgImg || '', 'Background image behind this section')}
+      ${s.bgImg ? `<div class="f"><label for="sBgPar">Parallax depth: ${s.bgPar == null ? .2 : s.bgPar}</label><input type="range" id="sBgPar" min="0" max="0.5" step="0.05" data-path="bgPar" data-num value="${s.bgPar == null ? .2 : s.bgPar}"></div><div class="f"><label for="sBgDim">Tint over the image: ${s.bgDim == null ? .4 : s.bgDim}</label><input type="range" id="sBgDim" min="0" max="0.9" step="0.05" data-path="bgDim" data-num value="${s.bgDim == null ? .4 : s.bgDim}"></div>` : '<p class="sub">Pick an image and it slides slower than the page as you scroll. See it in Preview.</p>'}`;
   } else {
     const e = elById(sel.sid, sel.eid), p = e.props, an = e.anim || {type:'none'};
     h = `<h3 class="pt">${esc(ELEMENTS[e.kind].name)}</h3><p class="sub">Drag to move, pull the handles to resize. ${TEXTY.includes(e.kind) ? 'Double-click to type.' : ''}</p>`;
     if('text' in p) h += `<div class="f"><label for="eText">Text</label><textarea id="eText" data-path="props.text" style="min-height:56px">${esc(p.text)}</textarea></div>`;
+    if('style' in p && e.kind === 'title') h += `<div class="f"><span>Title style</span><div class="seg">${['solid','outline','accent','gradient','highlight'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
+    if('items' in p) h += fieldHTML(L('items','Slides',[T('src','Image','img')]), 'props.', p.items) + `<div class="f"><label for="eInt">Change every: ${p.interval}s</label><input type="range" id="eInt" min="1.5" max="8" step=".5" data-path="props.interval" data-num value="${p.interval}"></div>`;
+    if('url' in p) h += `<div class="f"><label for="eUrl">Video link (YouTube, Vimeo or an .mp4 address)</label><input type="text" id="eUrl" data-path="props.url" value="${esc(p.url)}"></div><div class="f"><label for="eCap">Caption</label><input type="text" id="eCap" data-path="props.caption" value="${esc(p.caption)}"></div><p class="sub">The video plays when a visitor clicks it on the published page. This viewer blocks other sites, so it shows the cover only.</p>`;
+    if('speed' in p) h += `<div class="f"><label for="eSpd">Parallax depth: ${p.speed}</label><input type="range" id="eSpd" min="-0.4" max="0.4" step="0.05" data-path="props.speed" data-num value="${p.speed}"></div><p class="sub">The picture drifts inside its frame as the page scrolls. Higher is deeper; negative moves the other way. See it in Preview.</p>`;
     if('word' in p) h += `<div class="f"><label for="eWord">Word behind the subject</label><input type="text" id="eWord" data-path="props.word" value="${esc(p.word)}"></div>`;
     if('fs' in p) h += `<div class="f"><label for="eFs">Size: ${p.fs}px</label><input type="range" id="eFs" min="10" max="220" data-path="props.fs" data-num value="${p.fs}"></div>`;
     if('font' in p) h += `<div class="f"><span>Font</span><div class="seg">${['display','body'].map(o => `<button data-set="props.font" data-v="${o}" aria-pressed="${p.font === o}">${o === 'display' ? 'Headline' : 'Body'}</button>`).join('')}</div></div>`;
     if('align' in p) h += `<div class="f"><span>Align</span><div class="seg">${['left','center','right'].map(o => `<button data-set="props.align" data-v="${o}" aria-pressed="${p.align === o}">${o}</button>`).join('')}</div></div>`;
     if('color' in p) h += colorField('props.color', p.color, e.kind === 'icon' ? 'Colour' : 'Text colour');
     if('fill' in p) h += colorField('props.fill', p.fill, 'Fill');
-    if('style' in p) h += `<div class="f"><span>Style</span><div class="seg">${['solid','ghost'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
+    if('style' in p && e.kind !== 'title') h += `<div class="f"><span>Style</span><div class="seg">${['solid','ghost'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
     if('href' in p) h += `<div class="f"><label for="eHref">Link (#section, page.html or https://)</label><input type="text" id="eHref" data-path="props.href" value="${esc(p.href)}"></div>`;
-    if('src' in p) h += imgField('props.src', p.src, e.kind === 'phone' ? 'Screen' : 'Image');
+    if('src' in p) h += imgField('props.src', p.src, e.kind === 'phone' ? 'Screen' : e.kind === 'video' ? 'Cover image' : 'Image');
     if('plate' in p) h += imgField('props.plate', p.plate, 'Photo') + imgField('props.cut', p.cut, 'Cut-out in front of the word');
     if('fit' in p) h += `<div class="f"><span>Fit</span><div class="seg">${['cover','contain'].map(o => `<button data-set="props.fit" data-v="${o}" aria-pressed="${p.fit === o}">${o === 'cover' ? 'Fill box' : 'Whole image'}</button>`).join('')}</div></div>`;
     if('shape' in p) h += `<div class="f"><span>Shape</span><div class="seg">${['rect','circle'].map(o => `<button data-set="props.shape" data-v="${o}" aria-pressed="${p.shape === o}">${o === 'rect' ? 'Rectangle' : 'Circle'}</button>`).join('')}</div></div>`;
@@ -252,7 +293,7 @@ function addElement(kind, sid, x, y, extra={}){
   if(!sid){ sid = sel ? sel.sid : visibleSection(); }
   const s = secById(sid), def = ELEMENTS[kind]; const sn = frame.querySelector(`[data-sid="${sid}"]`);
   const w = def.w, hgt = def.h || 80; const secH = sn ? sn.offsetHeight * 1200 / frame.offsetWidth : 600;
-  if(x == null){ x = 600 - w / 2; y = Math.max(20, Math.min(secH - hgt - 20, secH / 2 - hgt / 2)); }
+  if(x == null){ x = 600 - w / 2; y = Math.max(20, Math.min(secH - hgt - 20, secH / 2 - hgt / 2)); let n = 0; while(n < 12 && (s.elements || []).some(o => Math.abs(o.x - x) < 8 && Math.abs(o.y - y) < 8)){ x += 32; y += 32; n++; } }
   const e = {id:uid('e'), kind, x:Math.round(x), y:Math.round(y), w, h:def.h, z:maxZ(s) + 1, props:Object.assign(clone(def.props), extra), anim:{type:'none'}};
   if(view === 'mobile') toast('Added. Switch to Desktop to place it freely; on phones elements stack.');
   change(() => { (s.elements = s.elements || []).push(e); sel = {sid, eid:e.id}; });
@@ -411,6 +452,12 @@ $('#drawer').addEventListener('click', e => {
   const u = e.target.closest('[data-usetpl]'), ad = e.target.closest('[data-addtpl]'), th = e.target.closest('[data-theme]'), ls = e.target.closest('[data-ls]'), lm = e.target.closest('[data-lmove]');
   if(u){ const k = u.dataset.usetpl; confirmDlg(`Use “${TEMPLATES[k].name}” for this page?`, 'This replaces the sections on this page and the site theme. You can undo it.', 'Use template', () => change(() => { const t = TEMPLATES[k]; page().sections = t.build(); site.theme = Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:site.theme.radius}); sel = null; })); }
   if(ad){ const t = TEMPLATES[ad.dataset.addtpl]; change(() => { page().sections.push(...t.build()); }); toast(`${t.name}: sections added at the end`); }
+  const gm = e.target.closest('[data-gmode]'), gi = e.target.closest('[data-idea]');
+  if(gm){ gen.mode = gm.dataset.gmode; gen.ideas = []; renderDrawer(); return; }
+  if(gi){ const x = gen.ideas[+gi.dataset.idea]; Object.assign(gen, {base:x.base, harmony:x.harmony, mode:x.mode, font:x.font}); applyGen(x.base, x.harmony, x.mode, x.font); return; }
+  if(e.target.closest('#gApply')){ applyGen(gen.base, gen.harmony, gen.mode, gen.font); toast('Theme applied to the whole site'); return; }
+  if(e.target.closest('#gRand')){ const x = randomIdea(); Object.assign(gen, {base:x.base, harmony:x.harmony, mode:x.mode, font:x.font}); applyGen(x.base, x.harmony, x.mode, x.font); return; }
+  if(e.target.closest('#gMore')){ gen.ideas = []; renderDrawer(); return; }
   if(th){ change(() => { const k = th.dataset.theme; site.theme = Object.assign(clone(THEMES[k]), {key:k, font:site.theme.font, radius:site.theme.radius}); }); }
   if(lm){ e.stopPropagation(); const [sid, dir] = lm.dataset.lmove.split(':'); sel = {sid}; act(+dir < 0 ? 'up' : 'down'); return; }
   if(ls){ select(ls.dataset.le ? {sid:ls.dataset.ls, eid:ls.dataset.le} : {sid:ls.dataset.ls}); frame.querySelector(`[data-${ls.dataset.le ? 'eid' : 'sid'}="${ls.dataset.le || ls.dataset.ls}"]`)?.scrollIntoView({block:'center', behavior:'smooth'}); }
@@ -424,6 +471,7 @@ $('#drawer').addEventListener('input', e => {
 $('#drawer').addEventListener('change', e => {
   const t = e.target; if(t.dataset.tc || t.id === 'rad'){ undoS.push(JSON.stringify(site)); renderDrawer(); layout(); }
   if(t.id === 'fontSel') change(() => { site.theme.font = t.value; });
+  if(t.id === 'gBase'){ gen.base = t.value; } if(t.id === 'gHarm'){ gen.harmony = t.value; } if(t.id === 'gFont'){ gen.font = t.value; }
 });
 $('#drawer').addEventListener('dragover', e => { const z = e.target.closest('#dropZone'); if(z){ e.preventDefault(); z.classList.add('over'); } });
 $('#drawer').addEventListener('drop', e => { const z = e.target.closest('#dropZone'); if(z){ e.preventDefault(); readFiles(e.dataTransfer.files); } });
@@ -447,14 +495,14 @@ insp.addEventListener('input', e => {
   if(t.dataset.colorc && tg){ setPath(tg, t.dataset.colorc, t.value); save(); renderCanvas(); return; }
   if(!t.dataset.path || !tg) return;
   let v = t.dataset.bool != null ? t.checked : t.value; if(t.dataset.num != null){ v = parseFloat(v); if(isNaN(v)) return; }
-  if(!tg.anim) tg.anim = {type:'none'};
+  if(sel.eid && !tg.anim) tg.anim = {type:'none'};
   setPath(tg, t.dataset.path, v); save(); renderCanvas();
-  if(t.type === 'range'){ const lb = t.previousElementSibling; if(lb) lb.textContent = lb.textContent.replace(/:.*/, ': ' + (t.id === 'eOp' ? Math.round(v * 100) + '%' : v + (t.id === 'eDl' ? 's' : t.id === 'eSp' ? '' : 'px'))); }
+  if(t.type === 'range'){ const lb = t.previousElementSibling; if(lb) lb.textContent = lb.textContent.replace(/:.*/, ': ' + (t.id === 'eOp' ? Math.round(v * 100) + '%' : v + (t.id === 'eDl' || t.id === 'eInt' ? 's' : t.id === 'eSp' || t.id === 'eSpd' || t.id === 'sBgPar' ? '' : t.id === 'sBgDim' ? '' : 'px'))); }
 });
 insp.addEventListener('change', e => {
   const t = e.target;
   if(inspBefore && inspBefore !== JSON.stringify(site)){ undoS.push(inspBefore); redoS.length = 0; updUndo(); } inspBefore = JSON.stringify(site);
-  if(t.id === 'sAnim') change(() => { secById(sel.sid).anim = t.value === 'none' ? 'none' : 'rise'; }, {noSnap:true});
+  if(t.id === 'sAnim') change(() => { secById(sel.sid).anim = t.value; }, {noSnap:true});
   if(t.id === 'eAnim') change(() => { const el = selTarget(); el.anim = {type:t.value, delay:0, speed:.1}; });
   if(t.tagName === 'SELECT' || t.type === 'checkbox') renderInsp();
   if(t.id === 'pTitle' || t.id === 'pSlug') renderTop();
