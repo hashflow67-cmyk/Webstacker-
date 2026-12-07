@@ -86,6 +86,8 @@ Phone menu styles (Nav section, "Menu on phones"): **menu** (dropdown), **drawer
 - **Every part is clickable and resizable**: click any piece inside a section (phone mockup, card, button, icon, picture, heading, text) to select it. An orange box shows what is selected. Corner handles scale it, side handles change width or height, and dragging moves it. "Up a level" selects what holds it, and Hide and Reset are on its tag. The Edit panel has Text, Pictures, Style (scale, width, height) and Position for it. Changes made in Desktop view also apply on phones unless you change them in Phone view, which keeps its own sizes. Click a selected part again to reach a smaller piece inside it, and click or tap selected text again (or double-click it) to type.
 - **Edit menus by category**: the Edit panel shows a row of icons (Text, Links, Lists, Pictures, Style, Motion, Position). Tapping one opens only that category. Clicking text or a picture on the page jumps to its category.
 
+More phone templates (full-screen app on phones): **Gaming**: Quest tracker, Adventure game, Game wallet, Game controller. **Sports**: Workout app, Match day. **Fashion shop**: Fashion shop, Techwear drop. Pictures inside the phone screens are generated placeholders; swap them under Lists, Phone screens, Picture.
+
 Also added: **Alarm clock app** phone template (LCD green theme, DSEG segment fonts, clock and time-picker phone screens).
 
 ## Free asset libraries
