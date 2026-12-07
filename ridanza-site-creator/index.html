@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ridanza Site Creator</title>
+<title>Web Stacker</title>
 <link id="gf" rel="stylesheet" href="">
 <style>
 /* VOICE: a calm, capable design tool; the user's site is the colourful thing, the chrome stays quiet.
@@ -18,7 +18,9 @@ html,body{height:100%;margin:0}
 body{background:var(--ui2);color:var(--ink);font:14px/1.45 'Inter',system-ui,sans-serif;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.app{display:grid;grid-template-rows:52px minmax(0,1fr);grid-template-columns:64px 300px minmax(0,1fr) 300px;height:100%}
+.app{display:grid;grid-template-rows:52px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 320px 68px;height:100%}
+.app>main.stage{grid-column:1;grid-row:2}.app>aside{grid-column:2;grid-row:2}.app>nav.rail{grid-column:3;grid-row:2}
+aside[hidden]{display:none!important}
 header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--ui);border-bottom:1px solid var(--ln)}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
 .brand i{width:26px;height:26px;border-radius:7px;background:#a6d83a;display:grid;place-items:center;color:#10140a;font-style:normal;font-size:13px}
@@ -37,12 +39,12 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 12px;
 select.sel{height:36px;border:1px solid var(--ln);border-radius:8px;background:var(--ui);padding:0 8px;max-width:160px}
 .grow{flex:1}
 .saved{color:var(--mut);font-size:12px;white-space:nowrap}
-nav.rail{background:var(--ui);border-right:1px solid var(--ln);display:flex;flex-direction:column;gap:2px;padding:8px 6px}
+nav.rail{background:var(--ui);border-left:1px solid var(--ln);display:flex;flex-direction:column;gap:2px;padding:8px 6px}
 .rail button{border:0;background:none;border-radius:10px;padding:8px 0 6px;display:grid;justify-items:center;gap:3px;font-size:11px;color:var(--mut)}
 .rail button svg{width:22px;height:22px}
 .rail button[aria-selected=true]{background:var(--selSoft);color:var(--sel)}
 .rail button:hover{color:var(--ink)}
-aside.drawer{background:var(--ui);border-right:1px solid var(--ln);overflow:auto;padding:16px 14px 40px}
+aside.drawer{background:var(--ui);border-left:1px solid var(--ln);overflow:auto;padding:16px 14px 40px}
 aside.insp{background:var(--ui);border-left:1px solid var(--ln);overflow:auto;padding:16px 14px 60px}
 h3.pt{font-size:15px;margin:0 0 4px}
 .sub{color:var(--mut);font-size:12.5px;margin:0 0 14px}
@@ -91,9 +93,9 @@ main.stage{position:relative;background:var(--stageBg);overflow:auto;outline:non
 .insline::before{content:'Drop section here';position:absolute;left:50%;top:-26px;transform:translateX(-50%);background:var(--sel);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
 .secTarget{position:absolute;border:2px solid var(--sel);background:rgba(47,123,255,.08)}
 .dragGhost{position:fixed;z-index:100;pointer-events:none;background:var(--sel);color:#fff;font-weight:600;font-size:12px;padding:7px 12px;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.3);transform:translate(12px,12px);white-space:nowrap}
-.zoom{position:fixed;right:316px;bottom:14px;z-index:20;display:flex;align-items:center;gap:2px;background:var(--ui);border:1px solid var(--ln);border-radius:10px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.zoom{position:fixed;right:404px;bottom:14px;z-index:20;display:flex;align-items:center;gap:2px;background:var(--ui);border:1px solid var(--ln);border-radius:10px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
 .zoom span{min-width:46px;text-align:center;font-size:12px;color:var(--mut)}
-.hint{position:fixed;left:380px;bottom:14px;z-index:20;background:var(--ui);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--mut);max-width:min(560px,calc(100vw - 720px))}
+.hint{position:fixed;left:16px;bottom:14px;z-index:20;background:var(--ui);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--mut);max-width:min(560px,calc(100vw - 640px))}
 .hint b{color:var(--ink)}
 /* inspector */
 .f{display:grid;gap:5px;margin-bottom:12px}
@@ -147,23 +149,21 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
 #pvScroll.mob .site{width:390px;margin:0 auto;border-radius:28px;box-shadow:0 0 0 10px #000}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;background:#16181c;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .mobtabs{display:none}
-@media (max-width:1100px){.app{grid-template-columns:64px 260px minmax(0,1fr) 270px}.zoom{right:286px}.hint{display:none}}
+@media (max-width:1100px){.hint{display:none}}
 @media (max-width:900px){
-  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:52px minmax(0,1fr) 60px}
-  nav.rail{grid-row:3;flex-direction:row;justify-content:space-around;border:0;border-top:1px solid var(--ln);padding:4px}
-  aside.drawer,aside.insp{position:fixed;left:0;right:0;bottom:60px;height:52vh;z-index:30;border:0;border-top:1px solid var(--ln);box-shadow:0 -10px 30px rgba(0,0,0,.15);border-radius:14px 14px 0 0}
-  aside.drawer:not(.open),aside.insp:not(.open){display:none}
-  .zoom{right:10px;bottom:70px}.hide-s{display:none!important}
+  .app{grid-template-columns:minmax(0,1fr) 260px 58px}.zoom{right:334px}
+  .rail button{font-size:10px}.hide-s{display:none!important}
   #siteName{width:90px}
   header{gap:4px;padding:0 8px}.btn2{padding:0 10px}.tb .sep,#redo{display:none}
 }
+@media (max-width:620px){.app{grid-template-columns:minmax(0,1fr) 210px 52px}.zoom{right:278px}aside.drawer,aside.insp{padding:12px 10px 40px}.card .th{height:90px}.card .th .site{transform:scale(.16)}}
 </style>
 <script src="lib.js"></script>
 </head>
 <body>
 <div class="app">
   <header>
-    <span class="brand"><i>R</i><span class="hide-s">Site creator</span></span>
+    <span class="brand"><i>W</i><span class="hide-s">Web Stacker</span></span>
     <input id="siteName" aria-label="Site name" value="">
     <span class="tb">
       <select id="pageSel" class="sel" aria-label="Page"></select>
@@ -179,15 +179,15 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
     <button class="btn2" id="previewBtn">Preview</button>
     <button class="btn2 pri" id="exportBtn">Export</button>
   </header>
-  <nav class="rail" role="tablist" aria-label="Panels" id="rail"></nav>
-  <aside class="drawer" id="drawer"></aside>
   <main class="stage" id="stage" tabindex="-1">
     <div class="fwrap" id="fwrap"><div id="frame" class="site edit"></div><div class="ov" id="ov"></div></div>
   </main>
-  <aside class="insp" id="insp"></aside>
+  <aside class="insp" id="insp" hidden></aside>
+  <aside class="drawer" id="drawer"></aside>
+  <nav class="rail" role="tablist" aria-label="Panels" id="rail"></nav>
 </div>
 <div class="zoom"><button class="ib" id="zOut" aria-label="Zoom out">−</button><span id="zLbl">Fit</span><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zFit">Fit</button></div>
-<div class="hint" id="hint"><b>Drag</b> sections and elements from the left onto the page. <b>Double-click</b> any text to edit it. Drop a photo on any picture to swap it.</div>
+<div class="hint" id="hint"><b>Drag</b> sections and elements from the right-hand panel onto the page. <b>Double-click</b> any text to edit it. Drop a photo on any picture to swap it.</div>
 <div id="pv" hidden><header><b>Preview</b><span class="seg" style="margin-left:12px"><button id="pD" aria-pressed="true">Desktop</button><button id="pM" aria-pressed="false">Phone</button></span><span class="grow"></span><span class="saved" style="color:#aaa" class="hide-s">Scroll to play the animations</span><button class="btn2" id="pvClose">Close preview</button></header><div id="pvScroll"></div></div>
 <div class="modal" id="modal" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 <input type="file" id="fileIn" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>

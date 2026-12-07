@@ -1,4 +1,4 @@
-/* Ridanza Site Creator: shared library.
+/* Web Stacker: shared library.
    Everything the editor, the preview and the exported site have in common:
    assets, themes, the section and element catalogue, their renderers, the site CSS
    and the scroll runtime. A site is one plain JSON document (see blankSite()). */
@@ -495,7 +495,7 @@ const TEMPLATES = {
 
 function blankSite(tpl='ridanza'){
   const t = TEMPLATES[tpl];
-  return {version:1, name:'My Ridanza site', theme:Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:14}), uploads:[],
+  return {version:1, name:'My site', theme:Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:14}), uploads:[],
     pages:[{id:uid('p'), title:'Home', slug:'index', sections:t.build()}]};
 }
 

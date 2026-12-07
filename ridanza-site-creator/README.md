@@ -1,7 +1,7 @@
-# Ridanza Site Creator (prototype)
+# Web Stacker (prototype)
 
 A no-code, no-AI, drag-and-drop website builder whose building blocks come from the
-`ridanza-premium-landing-v0.4.12.zip` page. Open `index.html` from a local web server
+`ridanza-premium-landing-v0.4.12.zip` page. Panels sit on the right so the page you edit stays in view. Open `index.html` from a local web server
 (for example `python3 -m http.server`) or use the published preview.
 
 ## What you can do

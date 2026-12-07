@@ -1,4 +1,4 @@
-/* Ridanza Site Creator: the editor. Drag-and-drop, no code. Depends on lib.js. */
+/* Web Stacker: the editor. Drag-and-drop, no code. Depends on lib.js. */
 {
 'use strict';
 const $ = (s, r=document) => r.querySelector(s);
@@ -50,7 +50,7 @@ function renderCanvas(){
   applyTheme(frame); frame.style.width = (view === 'desktop' ? 1200 : 390) + 'px';
   frame.classList.toggle('mob', view === 'mobile');
   frame.innerHTML = renderPage(site, page(), {slides}) || '';
-  if(!page().sections.length) frame.innerHTML = `<div style="padding:120px 40px;text-align:center;color:var(--muted)"><h2 class="h2">An empty page</h2><p>Drag a section from the left, or pick a template.</p></div>`;
+  if(!page().sections.length) frame.innerHTML = `<div style="padding:120px 40px;text-align:center;color:var(--muted)"><h2 class="h2">An empty page</h2><p>Drag a section from the right-hand panel, or pick a template.</p></div>`;
   layout();
 }
 function layout(){
@@ -87,6 +87,7 @@ function drawOv(){
 
 /* ---------- left rail and drawer ---------- */
 const TABS = [
+  ['edit','Edit','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'],
   ['templates','Templates','<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>'],
   ['sections','Sections','<rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="18" height="9" rx="1.5"/>'],
   ['elements','Elements','<circle cx="8" cy="8" r="4.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M15 3h6v6"/>'],
@@ -96,7 +97,7 @@ const TABS = [
 ];
 function renderRail(){
   $('#rail').innerHTML = TABS.map(([k, l, p]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>${l}</button>`).join('') +
-    `<button role="tab" data-tab="props" class="mobonly" aria-selected="false" style="display:none">Edit</button>`;
+''; showPanel();
 }
 function thumbSite(html){ return `<div class="site" style="${themeVars(site.theme)}">${html}</div>`; }
 function renderDrawer(){
@@ -133,6 +134,7 @@ function renderDrawer(){
       <p class="grp">Fonts</p><div class="f"><select id="fontSel">${Object.entries(FONTS).map(([k, f]) => `<option value="${k}"${t.font === k ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
       <div class="f"><label for="rad">Corner radius: ${t.radius}px</label><input type="range" id="rad" min="0" max="32" value="${t.radius}"></div>`;
   }
+  if(tab === 'edit') return;
   if(tab === 'layers'){
     h = `<h3 class="pt">Layers</h3><p class="sub">Every section on this page, top to bottom, with its free elements.</p>` + page().sections.map((s, i) => {
       const on = sel && sel.sid === s.id && !sel.eid;
@@ -210,7 +212,8 @@ function renderInsp(){
 function selTarget(){ if(!sel) return null; return sel.eid ? elById(sel.sid, sel.eid) : secById(sel.sid); }
 
 /* ---------- actions ---------- */
-function select(s){ sel = s; focusField = null; if(editing) endEdit(); drawOv(); renderInsp(); if(tab === 'layers') renderDrawer(); openSheet('insp', !!s); }
+function select(s){ sel = s; focusField = null; if(editing) endEdit(); if(s && tab !== 'edit' && tab !== 'layers'){ tab = 'edit'; renderRail(); } drawOv(); renderInsp(); if(tab === 'layers') renderDrawer(); showPanel(); }
+function showPanel(){ $('#insp').hidden = tab !== 'edit'; $('#drawer').hidden = tab === 'edit'; }
 function act(kind){
   if(!sel) return; const secs = page().sections;
   if(sel.eid){
@@ -354,7 +357,7 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('pointermove', e => {
   if(!ldrag) return;
-  if(!ldrag.started){ if(Math.hypot(e.clientX - ldrag.sx, e.clientY - ldrag.sy) < 5) return; ldrag.started = true; ldrag.g = document.createElement('div'); ldrag.g.className = 'dragGhost'; ldrag.g.textContent = ldrag.label; document.body.append(ldrag.g); openSheet('drawer', false); }
+  if(!ldrag.started){ if(Math.hypot(e.clientX - ldrag.sx, e.clientY - ldrag.sy) < 5) return; ldrag.started = true; ldrag.g = document.createElement('div'); ldrag.g.className = 'dragGhost'; ldrag.g.textContent = ldrag.label; document.body.append(ldrag.g); }
   ldrag.g.style.left = e.clientX + 'px'; ldrag.g.style.top = e.clientY + 'px';
   ldrag.target = dropTarget(e.clientX, e.clientY); drawOv();
 });
@@ -395,8 +398,7 @@ function dropTarget(cx, cy){
 }
 
 /* ---------- drawer and inspector events ---------- */
-$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; const same = tab === b.dataset.tab; tab = b.dataset.tab; renderRail(); renderDrawer(); openSheet('drawer', !(same && $('#drawer').classList.contains('open'))); });
-function openSheet(which, on){ if(innerWidth > 900) return; $('#drawer').classList.toggle('open', which === 'drawer' && on); $('#insp').classList.toggle('open', which === 'insp' && on); }
+$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; tab = b.dataset.tab; renderRail(); if(tab === 'edit') renderInsp(); else renderDrawer(); showPanel(); });
 $('#drawer').addEventListener('click', e => {
   const u = e.target.closest('[data-usetpl]'), ad = e.target.closest('[data-addtpl]'), th = e.target.closest('[data-theme]'), ls = e.target.closest('[data-ls]'), lm = e.target.closest('[data-lmove]');
   if(u){ const k = u.dataset.usetpl; confirmDlg(`Use “${TEMPLATES[k].name}” for this page?`, 'This replaces the sections on this page and the site theme. You can undo it.', 'Use template', () => change(() => { const t = TEMPLATES[k]; page().sections = t.build(); site.theme = Object.assign(clone(THEMES[t.theme]), {key:t.theme, font:t.font, radius:site.theme.radius}); sel = null; })); }
