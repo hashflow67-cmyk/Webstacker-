@@ -78,6 +78,15 @@ Colour palette themes from the last three images: **Cream** (#e8d8c9, #4b607f, #
 
 Phone menu styles (Nav section, "Menu on phones"): **menu** (dropdown), **drawer** (side panel), **tabs** (icon tab row), **hidden**.
 
+## Editor layout
+
+- **Template carousels**: templates sit in swipeable rows, grouped **by type**, **by style** or **phone or desktop** (switch at the top, remembered). Templates made for phones show in a phone frame with their info: theme colours, font, number of sections.
+- **Panel**: the title bar on the right-hand panel can make it **small** (compact), **undock** it to float over the page (drag the bar to move it, pull the corner to resize, double-click the bar to dock again) or **minimize** it (click any rail icon to bring it back). On phones the sheet has a small size too.
+- **Zoom**: minus and plus step from 5% to 300%, **Fit** fits the width, **Whole page** shows the full page. Ctrl or Cmd plus the mouse wheel (or a trackpad pinch) zooms at the pointer; on phones pinch with two fingers.
+- **Edit menus by category**: the Edit panel shows a row of icons (Text, Links, Lists, Pictures, Style, Motion, Position). Tapping one opens only that category. Clicking text or a picture on the page jumps to its category.
+
+Also added: **Alarm clock app** phone template (LCD green theme, DSEG segment fonts, clock and time-picker phone screens).
+
 ## Free asset libraries
 
 - **Icons:** 2,181 Lucide icons (ISC licence) are bundled in `icons-lucide.js`. Search them in Elements, or with the icon picker in any icon field.

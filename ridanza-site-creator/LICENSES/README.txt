@@ -19,3 +19,7 @@ Free asset libraries wired into Web Stacker (added 2026-12-07):
   - Unsplash (user's own free key): Unsplash License, free commercial use, no permission needed; credit the photographer. API terms ask apps to hotlink the returned URLs.
   - Pexels (user's own free key): Pexels License, free commercial use; credit appreciated.
   - Pixabay (user's own free key): Pixabay Content License, free commercial use. API terms do not allow permanent hotlinking, so Web Stacker copies the photo into the user's uploads.
+
+DSEG7 Classic and DSEG14 Classic (fonts/dseg7.woff2, fonts/dseg14.woff2)
+  Copyright (c) 2017 keshikan, SIL Open Font License 1.1 (see DSEG-OFL.txt).
+  Used for the LCD alarm clock theme and template. https://github.com/keshikan/DSEG

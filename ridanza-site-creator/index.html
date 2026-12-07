@@ -19,7 +19,7 @@ body{background:var(--ui2);color:var(--ink);font:14px/1.45 'Inter',system-ui,san
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .app{display:grid;grid-template-rows:52px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 320px 68px;height:100%}
-.app>main.stage{grid-column:1;grid-row:2}.app>aside{grid-column:2;grid-row:2}.app>nav.rail{grid-column:3;grid-row:2}
+.app>main.stage{grid-column:1;grid-row:2}.app>.panel{grid-column:2;grid-row:2}.app>nav.rail{grid-column:3;grid-row:2}
 aside[hidden]{display:none!important}
 header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--ui);border-bottom:1px solid var(--ln)}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
@@ -44,8 +44,8 @@ nav.rail{background:var(--ui);border-left:1px solid var(--ln);display:flex;flex-
 .rail button svg{width:22px;height:22px}
 .rail button[aria-selected=true]{background:var(--selSoft);color:var(--sel)}
 .rail button:hover{color:var(--ink)}
-aside.drawer{background:var(--ui);border-left:1px solid var(--ln);overflow:auto;padding:16px 14px 40px}
-aside.insp{background:var(--ui);border-left:1px solid var(--ln);overflow:auto;padding:16px 14px 60px}
+aside.drawer{background:var(--ui);overflow:auto;padding:16px 14px 40px}
+aside.insp{background:var(--ui);overflow:auto;padding:16px 14px 60px}
 h3.pt{font-size:15px;margin:0 0 4px}
 .sub{color:var(--mut);font-size:12.5px;margin:0 0 14px}
 .grp{font-size:12px;font-weight:700;color:var(--mut);margin:18px 0 8px}
@@ -179,6 +179,48 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
 .hm-x{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff}
 .hm-x:hover{background:#d93a2b}
 
+/* ---------- panel: docked, small, floating or minimized ---------- */
+.panel{display:flex;flex-direction:column;min-height:0;background:var(--ui);border-left:1px solid var(--ln)}
+.panel>aside{flex:1;min-height:0}
+.pbar{display:flex;align-items:center;gap:2px;height:40px;flex:none;padding:0 6px 0 12px;border-bottom:1px solid var(--ln);user-select:none}
+.pbar b{font-size:13px}.pbar .ib{height:30px;min-width:30px;padding:0 6px;color:var(--mut)}.pbar .ib:hover{color:var(--ink)}
+.pgrip{display:none;width:14px;height:14px;margin-right:6px;background:radial-gradient(circle,var(--mut) 1.2px,transparent 1.4px) 0 0/5px 5px;opacity:.7}
+#sheetX{display:none}
+.p-compact .app{grid-template-columns:minmax(0,1fr) 248px 68px}.p-compact .zoom{right:330px}
+.p-compact .panel .sub,.p-compact .libcard>.meta>small,.p-compact .tinfo>small{display:none}.p-compact .panel{font-size:12.5px}
+.p-compact .f input[type=text],.p-compact .f textarea,.p-compact .f select{padding:6px 8px;font-size:13px}.p-compact .libcard .th{height:90px}.p-compact .libcard .th .site{transform:scale(.18)}
+.p-compact .icats button span{display:none}
+.p-min .app,.p-float .app{grid-template-columns:minmax(0,1fr) 0 68px}.p-min .panel{display:none}.p-min .zoom,.p-float .zoom{right:84px}
+.p-float .panel{position:fixed;z-index:60;left:var(--px,auto);top:var(--py,70px);right:auto;width:var(--pw,340px);height:var(--ph,72vh);border:1px solid var(--ln);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.32);overflow:hidden;resize:both;min-width:230px;min-height:220px;max-width:92vw;max-height:90vh}
+.p-float .pbar{cursor:move}.p-float .pgrip{display:block}
+.p-float #pFloat,.p-compact #pCompact{color:var(--sel);background:var(--selSoft)}
+.pmin-tip{position:fixed;right:80px;top:64px;z-index:30;background:var(--ui);border:1px solid var(--ln);border-radius:10px;padding:6px 10px;font-size:12px;color:var(--mut);box-shadow:0 4px 16px rgba(0,0,0,.08)}
+/* ---------- edit menus by category ---------- */
+.icats{position:sticky;top:-16px;z-index:3;display:flex;gap:2px;margin:4px -14px 14px;padding:6px 10px;background:var(--ui);border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}
+.icats button{flex:1;min-width:44px;border:0;background:none;border-radius:9px;padding:6px 2px 4px;display:grid;justify-items:center;gap:2px;font-size:10.5px;color:var(--mut)}
+.icats button:hover{color:var(--ink);background:var(--ui2)}.icats button[aria-selected=true]{background:var(--selSoft);color:var(--sel);font-weight:600}
+.icat[hidden]{display:none}
+/* ---------- template carousels ---------- */
+.tgrp{max-width:420px;margin:0 0 6px}
+.crow{margin:14px 0 4px}.crow-h{display:flex;align-items:center;gap:6px;margin-bottom:8px}.crow-h b{font-size:14px}.crow-h small{color:var(--mut);background:var(--ui2);border-radius:99px;padding:1px 8px;font-size:11px}
+.crow-h .ib{height:28px;min-width:28px;padding:0;border:1px solid var(--ln)}
+.ctrack{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 12px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.tcard{flex:none;width:230px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;background:var(--ui);border:1px solid var(--ln);border-radius:12px;padding:8px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.tcard:hover,.tcard:focus-visible{border-color:var(--sel);box-shadow:0 8px 20px rgba(0,0,0,.08)}
+.tcard .hthumb{height:130px}
+.tcard.isph{width:300px;flex-direction:row;align-items:flex-start;gap:10px}
+.tphone{flex:none;width:112px;aspect-ratio:9/19;border-radius:20px;background:#0d0d0f;padding:4px;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);pointer-events:none}
+.tph-scr{position:relative;height:100%;border-radius:16px;overflow:hidden}
+.tph-scr .site{position:absolute;left:0;top:0;width:390px;transform-origin:0 0;pointer-events:none}
+.tside{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.tinfo{display:grid;gap:4px}.tinfo>b{font-size:13.5px}.tinfo>small{color:var(--mut);font-size:12px;line-height:1.35}
+.tchips{display:flex;flex-wrap:wrap;gap:4px}.tchips em{font-style:normal;font-size:10.5px;border:1px solid var(--ln);border-radius:99px;padding:1px 7px;color:var(--mut)}.tchips em.mfp{display:inline-flex;align-items:center;gap:3px;border-color:var(--sel);color:var(--sel)}
+.tsw{display:flex;gap:3px}.tsw i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(128,128,128,.3)}
+.tmeta{color:var(--mut);font-size:11px}
+.tcard .acts{margin:2px 0 0}
+.hcar .tcard{width:250px}.hcar .tcard .hthumb{height:150px}.hcar .tcard.isph{width:340px}.hcar .tphone{width:128px}
+aside.drawer .tcard{width:220px}aside.drawer .tcard.isph{width:270px}aside.drawer .tphone{width:100px}
+
 @media (max-width:1100px){.hint{display:none}}
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr) 260px 58px}.zoom{right:334px}
@@ -200,17 +242,26 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
   .app>main.stage{grid-column:1;grid-row:2}
   .app>nav.rail{grid-column:1;grid-row:3;flex-direction:row;justify-content:space-around;border-left:0;border-top:1px solid var(--ln);padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:0;overflow-x:auto}
   .rail button{flex:1;min-width:52px;padding:6px 0 4px;font-size:10.5px}
-  .app>aside{position:fixed;left:0;right:0;bottom:62px;height:min(54vh,520px);z-index:40;border-left:0;border-top:1px solid var(--ln);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.25);padding:26px 14px 40px!important}
-  .app>aside::before{content:'';position:sticky;top:-18px;display:block;width:40px;height:5px;border-radius:5px;background:var(--ln);margin:-16px auto 12px}
-  body:not(.sheet) .app>aside{display:none}
-  body.sheet #sheetX{display:grid;position:fixed;right:10px;bottom:calc(62px + min(54vh,520px) - 44px);z-index:41;width:34px;height:34px;border-radius:50%;border:1px solid var(--ln);background:var(--ui2);place-items:center;font-size:16px}
-  body.sheet main.stage{padding-bottom:min(54vh,520px)}
+  .app>.panel,.p-float .app>.panel{position:fixed;left:0;right:0;top:auto;bottom:62px;width:auto;height:min(54vh,520px);z-index:40;border:0;border-top:1px solid var(--ln);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.25);overflow:hidden;resize:none;max-width:none;display:flex}
+  .p-compact .app>.panel{height:min(32vh,300px)}
+  .app>.panel>aside{padding:12px 14px 40px!important}
+  .pbar{height:44px;position:relative}.pbar::before{content:'';position:absolute;top:5px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--ln)}
+  #pFloat,#pMin,.pgrip{display:none!important}
+  #sheetX{display:inline-flex}
+  body:not(.sheet) .app>.panel{display:none}
+  body.sheet main.stage{padding-bottom:min(54vh,520px)}body.sheet.p-compact main.stage{padding-bottom:min(32vh,300px)}
+  .icats{top:-12px}
+  .p-min .app,.p-float .app,.p-compact .app{grid-template-columns:minmax(0,1fr)}
   header{gap:4px;padding:0 6px;overflow-x:auto;scrollbar-width:none}header::-webkit-scrollbar{display:none}
   #siteName{display:none}select.sel{max-width:104px}.vt{display:none}.vi{display:block}
   #addPage{font-size:0}#addPage::before{content:'+';font-size:20px}
   .seg.hide-s{display:flex!important}.seg button{padding:6px 8px}
   #addPage{padding:0 6px}.btn2{padding:0 10px;height:34px}
-  .zoom,.hint{display:none!important}
+  .hint{display:none!important}
+  .home-top{flex-wrap:wrap;height:auto;padding:10px 0;row-gap:8px}.home-top .btn2{height:32px;font-size:13px}
+  .zoom,.p-min .zoom,.p-float .zoom,.p-compact .zoom{right:auto;left:8px;bottom:70px;padding:2px}.zoom .ib{height:32px;min-width:32px;padding:0 6px;font-size:12.5px}.zoom span{min-width:40px}#zFit{display:none}
+  body.sheet .zoom{display:none}
+  main.stage{touch-action:pan-x pan-y}
   .tag{font-size:13px}.tag button{height:30px;min-width:32px}
   .h{width:22px;height:22px;margin:-11px 0 0 -11px}
   #frame.edit:not(.mob) .el{touch-action:none}
@@ -243,17 +294,24 @@ button.brand{border:0;background:none;padding:0 6px;font-weight:700}
   <main class="stage" id="stage" tabindex="-1">
     <div class="fwrap" id="fwrap"><div id="frame" class="site edit"></div><div class="ov" id="ov"></div></div>
   </main>
-  <aside class="insp" id="insp" hidden></aside>
-  <aside class="drawer" id="drawer"></aside>
+  <div class="panel" id="panel">
+    <div class="pbar" id="pbar"><span class="pgrip" aria-hidden="true"></span><b id="pName">Edit</b><span class="grow"></span>
+      <button class="ib" id="pCompact" title="Small panel" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 10 7-7M20 10h-6V4M3 21l7-7M4 14h6v6"/></svg></button>
+      <button class="ib" id="pFloat" title="Undock: float the panel over the page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="11" y="10" width="7" height="6" rx="1"/></svg></button>
+      <button class="ib" id="pMin" title="Minimize the panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 18h14"/></svg></button>
+      <button class="ib" id="sheetX" aria-label="Close panel">✕</button>
+    </div>
+    <aside class="insp" id="insp" hidden></aside>
+    <aside class="drawer" id="drawer"></aside>
+  </div>
   <nav class="rail" role="tablist" aria-label="Panels" id="rail"></nav>
-  <button id="sheetX" aria-label="Close panel">✕</button>
 </div>
-<div class="zoom"><button class="ib" id="zOut" aria-label="Zoom out">−</button><span id="zLbl">Fit</span><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zFit">Fit</button></div>
+<div class="zoom"><button class="ib" id="zOut" aria-label="Zoom out">−</button><span id="zLbl">Fit</span><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zFit" title="Fit the width">Fit</button><button class="ib" id="zPage" title="See the whole page">Whole page</button></div>
 <div class="hint" id="hint"><b>Drag</b> sections and elements from the right-hand panel onto the page. <b>Double-click</b> any text to edit it. Drop a photo on any picture to swap it.</div>
 <div id="home" class="home"><div class="home-in">
   <header class="home-top"><span class="brand"><i>W</i>Web Stacker</span><span class="grow"></span><button class="btn2" id="homeWeb">Import from a website</button><button class="btn2" id="homeImport">Import a site file</button></header>
   <h1>Start a new site</h1><p class="sub">Pick a template or start blank. Every section stays editable, and nothing needs code.</p>
-  <div class="hgrid" id="homeTpl"></div>
+  <div id="homeTpl" class="hcar"></div>
   <h2>Your projects</h2><p class="sub">Saved in this browser. Open one to keep editing.</p>
   <div class="hgrid" id="homeProj"></div>
   <h2>Your media</h2><p class="sub">Images you upload here show up under Photos in every project.</p>

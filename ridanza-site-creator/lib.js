@@ -137,6 +137,7 @@ const FONTS = {
   dela:{label:'Dela Gothic One + Noto Sans', d:"'Dela Gothic One', Impact, sans-serif", b:"'Noto Sans', system-ui, sans-serif", upper:false, w:400, g:'Dela+Gothic+One&family=Noto+Sans:wght@400;700'},
   caveat:{label:'Caveat + Nunito (hand-written)', d:"'Caveat', 'Comic Sans MS', cursive", b:"'Nunito', system-ui, sans-serif", upper:false, w:700, g:'Caveat:wght@700&family=Nunito:wght@400;700'},
   righteous:{label:'Righteous + Poppins', d:"'Righteous', system-ui, sans-serif", b:"'Poppins', system-ui, sans-serif", upper:false, w:400, g:'Righteous&family=Poppins:wght@400;700'},
+  lcd:{label:'DSEG LCD + Share Tech Mono (alarm clock)', d:"'DSEG14', 'Courier New', monospace", b:"'Share Tech Mono', ui-monospace, monospace", upper:true, w:400, g:'Share+Tech+Mono'},
   pixel:{label:'Silkscreen + IBM Plex Mono (pixel)', d:"'Silkscreen', 'Courier New', monospace", b:"'IBM Plex Mono', ui-monospace, monospace", upper:true, w:400, g:'Silkscreen&family=IBM+Plex+Mono:wght@400;600'},
   pixelsans:{label:'Pixelify Sans + Rajdhani', d:"'Pixelify Sans', 'Courier New', monospace", b:"'Rajdhani', system-ui, sans-serif", upper:true, w:600, g:'Pixelify+Sans:wght@600&family=Rajdhani:wght@500;700'},
   wide:{label:'Michroma + Open Sans', d:"'Michroma', 'Eurostile', sans-serif", b:"'Open Sans', system-ui, sans-serif", upper:true, w:400, g:'Michroma&family=Open+Sans:wght@400;700'},
@@ -161,6 +162,7 @@ const THEMES = {
   afterglow:{name:'Afterglow', bg:'#100d1c', surface:'#1b172b', tile:'#262138', text:'#eeeaf8', muted:'#9a93b6', accent:'#6b4cf2', accentText:'#ffffff', line:'#2e2843', font:'inter', radius:24, btnSh:'0 0 30px rgba(107,76,242,.5)'},
   sunrise:{name:'Sunrise glass', bg:'#1d1727', surface:'#2a2238', tile:'#352b46', text:'#ffffff', muted:'#b8aacb', accent:'#ff3f80', accentText:'#ffffff', line:'#3b3150', font:'nunito', radius:26, btnSh:'0 0 26px rgba(255,63,128,.45)'},
   smarthome:{name:'Smart home', bg:'#1a1b1f', surface:'#25262b', tile:'#2e2f35', text:'#f2f2f3', muted:'#8d9099', accent:'#ff8a2a', accentText:'#1a1b1f', line:'#34353b', font:'poppins', radius:26, cardSh:'0 16px 30px -18px rgba(0,0,0,.7)', btnSh:'0 0 24px rgba(255,138,42,.5)'},
+  lcd:{name:'LCD alarm', bg:'#0c0d0b', surface:'#161814', tile:'#1f221c', text:'#a9c294', muted:'#66765b', accent:'#9db58a', accentText:'#0c0d0b', line:'#2a2e25', font:'lcd', radius:22, cardSh:'0 18px 40px -20px rgba(0,0,0,.8)'},
   coral:{name:'Coral and teal', bg:'#2b4244', surface:'#334d4e', tile:'#3d5958', text:'#f6e9e2', muted:'#b5c4bf', accent:'#ff8f7a', accentText:'#2a1a16', line:'#4a6563', font:'inter', radius:10, cardSh:'0 12px 30px -14px rgba(0,0,0,.45)', btnSh:'0 6px 22px rgba(255,143,122,.45)'},
   cream:{name:'Cream, slate and orange', bg:'#e8d8c9', surface:'#f2e8de', tile:'#ddcab9', text:'#1f2b40', muted:'#4b607f', accent:'#f3701e', accentText:'#ffffff', line:'#d3bfac', radius:16},
   crimson:{name:'Crimson, gold and black', bg:'#121312', surface:'#1c1d1c', tile:'#262725', text:'#f3ece0', muted:'#a67d43', accent:'#ad0013', accentText:'#ffffff', line:'#30312e', radius:6},
@@ -207,6 +209,10 @@ const SCREENS = {
   home:(x,i)=>{ const E = k => ed('screens.'+i+'.'+k); return `<div class="sc-top"><i>${icon('arrow-left',16)}</i><h4 ${E('title')}>${esc(x.title)}</h4><i class="sc-dot"></i></div><div class="sc-dev">${(x.a||'AC, Light, Climate').split(',').slice(0,3).map((d,j)=>`<div class="${j?'':'on'}">${icon(['air-vent','lightbulb','thermometer'][j],18)}<b>${esc(d.trim())}</b></div>`).join('')}</div><div class="sc-ring"><div><b ${E('b')}>${esc(x.b)}</b><small ${E('sub')}>${esc(x.sub)}</small></div></div><div class="sc-two"><div><b ${E('c')}>${esc(x.c)}</b><small ${E('d')}>${esc(x.d)}</small></div><div><b ${E('e')}>${esc(x.e)}</b><small>Time</small></div></div><div class="sc-grow"></div><div class="sc-tabbar"><i>${icon('house',16)}</i><i class="on big">${icon('fingerprint-pattern',20)}</i><i>${icon('lightbulb',16)}</i></div>`; },
   rooms:(x,i)=>{ const E = k => ed('screens.'+i+'.'+k); return `<div class="sc-top"><i class="sc-av">${icon('user',16)}</i><h4><span ${E('title')}>${esc(x.title)}</span><small ${E('sub')}>${esc(x.sub)}</small></h4><i class="sc-dot"></i></div><div class="sc-wx">${icon('cloud-sun',46)}<b ${E('a')}>${esc(x.a)}</b></div><div class="sc-energy"><span>${icon('zap',18)} Energy</span><b ${E('b')}>${esc(x.b)}</b></div><div class="sc-tog">${(x.c||'Light, Climate').split(',').slice(0,2).map((d,j)=>`<div class="${j?'on':''}"><i></i>${icon(j?'thermometer':'lightbulb',18)}<b>${esc(d.trim())}</b></div>`).join('')}</div><div class="sc-grow"></div><div class="sc-tabbar"><i>${icon('house',16)}</i><i class="on big">${icon('power',20)}</i><i>${icon('lightbulb',16)}</i></div>`; },
   tasks:(x,i)=>{ const E = k => ed('screens.'+i+'.'+k); return `<div class="sc-top"><i class="sc-av">${icon('user',16)}</i><h4><span ${E('title')}>${esc(x.title)}</span><small ${E('sub')}>${esc(x.sub)}</small></h4><i>${icon('bell',16)}</i></div><div class="sc-acc"><small ${E('a')}>${esc(x.a)}</small><b ${E('b')}>${esc(x.b)}</b><div class="sc-pbar"><i></i></div></div><div class="sc-days">${['Mon','Tue','Wed','Thu','Fri'].map((d,j)=>`<span class="${j===3?'on':''}"><b>${8+j}</b>${d}</span>`).join('')}</div><div class="sc-dark"><small ${E('c')}>${esc(x.c)}</small><b ${E('d')}>${esc(x.d)}</b></div>`; },
+  clock:(x,i)=>{ const E = k => ed('screens.'+i+'.'+k); const days = (x.c||'MON,TUE,WED,THU,FRI,SAT,SUN').split(',').slice(0,7); return `<div class="lc-panel"><div class="lc-time"><span class="lc-ghost">88:88</span><b ${E('title')}>${esc(x.title)}</b></div><small class="lc-sub" ${E('sub')}>${esc(x.sub)}</small><div class="lc-dots"><i class="r"></i><i></i><i></i><i></i><i></i><i></i></div><div class="lc-tape"><i></i></div></div><div class="lc-days">${days.map((d,j)=>`<span class="${j===3?'on':''}">${esc(d.trim())}</span>`).join('')}</div><div class="lc-card"><div><b class="lc-al"><span ${E('a')}>${esc(x.a)}</span><sup>AM</sup></b><small ${E('b')}>${esc(x.b)}</small></div><i class="lc-play">${icon('play',22)}</i></div><div class="sc-grow"></div><div class="lc-bar"><i>${icon('calendar',16)}</i><span class="lc-mini"><em></em><b ${E('d')}>${esc(x.d||'9:41')}</b><small>10:00</small></span><i>${icon('plus',16)}</i></div>`; },
+  picker:(x,i)=>{ const E = k => ed('screens.'+i+'.'+k); const [hh,mm] = String(x.title||'09:50').split(':'); const h = +hh||9, m = +mm||50, z = n => String((n+60)%60).padStart(2,'0'), zh = n => String(((n+23)%24)+1).padStart(2,'0');
+    const opt = (v,ic,k) => { const [a,b] = String(v||'').split(','); return `<div><i>${icon(ic,16)}</i><b ${E(k)}>${esc((a||'').trim())}</b><small>${esc((b||'').trim())}</small></div>`; };
+    return `<div class="lp-wheel">${[3,2,1].map(n=>`<div class="lp-row f${n}"><span>${zh(h+n)}</span><span>${z(m+n)}</span></div>`).join('')}<div class="lp-row on"><span ${E('title')}>${esc(x.title)}</span></div>${[1,2,3].map(n=>`<div class="lp-row f${n}"><span>${zh(h-n)}</span><span>${z(m-n)}</span></div>`).join('')}</div><div class="lp-opts">${opt(x.a,'music','a')}${opt(x.b,'bell','b')}${opt(x.c,'repeat','c')}</div><div class="lp-foot"><i>${icon('x',18)}</i><small ${E('sub')}>${esc(x.sub)}</small><i class="ok">${icon('check',18)}</i></div>`; },
 };
 
 const SECTIONS = {
@@ -382,7 +388,7 @@ const SECTIONS = {
 
   appShow:{name:'App showcase', group:'Showcase', desc:'Your app on one or two phone screens: sales, chat, voice, weather, smart home and more',
     props:{side:'left', kicker:'Your app', title:'Your app headline', text:'Say what your app does and why people love it. Replace this with your own words.', cta1:'Download the app', cta1Href:'#', cta2:'See features', cta2Href:'#features', screens:[{kind:'sales',title:'Sales analysis',sub:'$44,357 more than last month',a:'Purchase orders',b:'Gross profit',c:'$177,349.50',d:'Net profit',e:'$331,224.74'}]},
-    fields:[T('side','Phones on the','select',{opts:['right','left']}),T('kicker','Kicker'),T('title','Heading'),T('text','Text','area'),T('cta1','Button 1'),T('cta1Href','Button 1 link'),T('cta2','Button 2'),T('cta2Href','Button 2 link'),L('screens','Phone screens',[T('kind','Screen','select',{opts:['sales','chat','answer','voice','weather','home','rooms','tasks']}),T('title','Title'),T('sub','Subtitle'),T('a','Text 1'),T('b','Text 2'),T('c','Text 3'),T('d','Text 4'),T('e','Text 5')])],
+    fields:[T('side','Phones on the','select',{opts:['right','left']}),T('kicker','Kicker'),T('title','Heading'),T('text','Text','area'),T('cta1','Button 1'),T('cta1Href','Button 1 link'),T('cta2','Button 2'),T('cta2Href','Button 2 link'),L('screens','Phone screens',[T('kind','Screen','select',{opts:['sales','chat','answer','voice','weather','home','rooms','tasks','clock','picker']}),T('title','Title'),T('sub','Subtitle'),T('a','Text 1'),T('b','Text 2'),T('c','Text 3'),T('d','Text 4'),T('e','Text 5')])],
     render:(p,s)=>`<div class="wrap pad as${p.side==='left'?' rev':''}"><div class="as-copy">${p.kicker?`<p class="kicker" ${ed('kicker')}>${esc(p.kicker)}</p>`:''}<h2 class="h2 big" data-a="rise" ${ed('title')}>${esc(p.title)}</h2><p class="lede" data-a="rise" style="--d:.1s" ${ed('text')}>${esc(p.text)}</p><p class="st-ctas" data-a="rise" style="--d:.2s">${p.cta1?`<a class="btn" href="${esc(safeHref(p.cta1Href))}" ${ed('cta1')}>${esc(p.cta1)}</a>`:''}${p.cta2?`<a class="btn ghost" href="${esc(safeHref(p.cta2Href))}" ${ed('cta2')}>${esc(p.cta2)}</a>`:''}</p></div><div class="as-phones n${p.screens.length}">${p.screens.map((x,i)=>`<div class="ph" data-a="rise" style="--d:${.1+i*.12}s"><div class="ph-scr k-${esc(x.kind)}">${(SCREENS[x.kind]||SCREENS.sales)(x,i)}</div></div>`).join('')}</div></div>`},
 
   kit:{name:'Component showcase', group:'Showcase', desc:'A design-system board: buttons, inputs, toggles, tabs, chips, calendar, progress, toast, table and card',
@@ -469,6 +475,8 @@ function fontLinks(site){
 
 /* ---------- Site CSS (used in the editor frame, the preview and the export) ---------- */
 const SITE_CSS = `
+@font-face{font-family:'DSEG7';src:url(fonts/dseg7.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'DSEG14';src:url(fonts/dseg14.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Anton';src:url(fonts/anton.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Inter';src:url(fonts/inter-400.woff2) format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Inter';src:url(fonts/inter-700.woff2) format('woff2');font-weight:700;font-display:swap}
@@ -837,6 +845,24 @@ blockquote footer{display:flex;gap:12px;align-items:center;margin-top:22px}block
   .m-tabs .nv-links,.m-tabs .nv-logo{display:none}.m-tabs .nv-tabs{display:flex;flex:1;justify-content:space-around}.m-tabs{padding:6px}.m-tabs .btn{display:none}
   .nv-tabs a{display:grid;justify-items:center;gap:2px;padding:7px 10px;border-radius:99px;text-decoration:none;color:var(--muted);font-size:10px}.nv-tabs a:first-child{background:var(--accent);color:var(--accentText)}
 }
+/* LCD alarm clock screens */
+.k-clock{background:var(--accent);color:#0c0d0b;padding:40px 10px 12px;gap:8px}.k-clock small{color:#2f3a27}
+.lc-panel{background:#0c0d0b;border-radius:28px 28px 14px 14px;margin:-30px -2px 0;padding:34px 10px 0;color:var(--accent);display:grid;justify-items:center;gap:6px;overflow:hidden}
+.lc-time{position:relative;font:400 54px/1 'DSEG7',monospace;letter-spacing:1px}.lc-time b{position:relative;font-weight:400}.lc-ghost{position:absolute;inset:0;opacity:.12}
+.lc-sub{font:400 8px 'DSEG14',monospace;color:var(--accent)!important;opacity:.8;letter-spacing:.5px;text-align:center}
+.lc-dots{display:flex;gap:16px;align-self:stretch;padding:8px 6px 0}.lc-dots i{width:4px;height:4px;border-radius:50%;background:#6b7a5f}.lc-dots i.r{width:0;height:0;border-radius:0;background:none;border:6px solid transparent;border-top:8px solid #ff3b2f;border-bottom:0;margin-top:-2px}
+.lc-tape{position:relative;align-self:stretch;height:92px;margin:0 -10px;background:repeating-linear-gradient(90deg,#7f906f 0 2px,transparent 2px 6px)}.lc-tape i{position:absolute;left:12%;top:0;bottom:0;width:2px;background:#ff3b2f}
+.lc-days{display:flex;justify-content:space-between;font:400 9px 'DSEG14',monospace;color:#3b4733;padding:0 2px}.lc-days .on{color:#0c0d0b;font-weight:700}
+.lc-card{display:flex;align-items:center;gap:8px;border:1px dashed #5f6e52;border-radius:14px;padding:12px}.lc-card>div{flex:1}.lc-al{display:flex;align-items:flex-start;gap:2px;font:400 30px/1 'DSEG7',monospace}.lc-al sup{font:400 7px 'DSEG14',monospace}.lc-card small{display:block;margin-top:6px;font:400 7px 'DSEG14',monospace}
+.lc-play{font-style:normal;color:#0c0d0b}.lc-play svg{fill:currentColor}
+.lc-bar{display:flex;align-items:center;gap:6px}.lc-bar>i{width:36px;height:36px;border-radius:50%;background:#0c0d0b;color:var(--accent);display:grid;place-items:center;font-style:normal;flex:none}
+.lc-mini{flex:1;height:36px;border-radius:99px;background:#0c0d0b;color:#8a9b7b;display:flex;align-items:center;justify-content:center;gap:16px;position:relative;font:400 8px 'DSEG14',monospace;background-image:repeating-linear-gradient(90deg,#3a4234 0 1px,transparent 1px 7px)}.lc-mini em{position:absolute;left:50%;top:6px;bottom:6px;width:2px;background:#ff3b2f}.lc-mini b{font-weight:400;color:var(--accent)}
+.k-picker{background:#050605;color:var(--accent);padding:40px 12px 14px}
+.lp-wheel{flex:1;display:grid;align-content:center;gap:6px}.lp-row{display:flex;justify-content:space-around;font:400 22px/1 'DSEG7',monospace}.lp-row.f1{opacity:.75}.lp-row.f2{opacity:.4}.lp-row.f3{opacity:.18}
+.lp-row.on{justify-content:center;background:#2a3324;border-radius:12px;padding:10px 0;font-size:32px;margin:6px 6px}
+.lp-opts{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:4px;padding:6px 0}.lp-opts i{font-style:normal;display:block}.lp-opts b{display:block;font:400 9px 'DSEG14',monospace;margin-top:6px}.lp-opts small{font:400 6px 'DSEG14',monospace;color:#66765b!important}
+.lp-foot{display:flex;align-items:center;justify-content:space-between}.lp-foot i{width:46px;height:46px;border-radius:50%;background:#181b16;display:grid;place-items:center;font-style:normal}.lp-foot i.ok{background:var(--accent);color:#0c0d0b}.lp-foot small{font:400 8px 'DSEG14',monospace;color:var(--accent)!important}
+
 `;
 
 /* ---------- Scroll runtime: shared by the preview and the exported site ---------- */
@@ -982,6 +1008,11 @@ const TEMPLATES = {
       Object.assign(S('appShow',{side:'right',kicker:'Your smart home',title:'Your whole home in one app',screens:[{kind:'home',title:'Living room',sub:'Temperature',a:'AC, Light, Climate',b:'20°',c:'69 m²',d:'First floor',e:'46 m'},{kind:'rooms',title:'Hey there',sub:'Manage your home',a:'23° / 13°',b:'15.2 kWh',c:'Light, Climate',d:'',e:''}]}),{anchor:'app'}),
       Object.assign(S('bento',{kicker:'Devices',title:'Everything at home,',title2:'one tap away',items:[{size:'tall',look:'card',visual:'dial',title:'Climate',text:'Set the perfect temperature.',num:'20°',img:'',href:''},{size:'small',look:'accent',visual:'number',title:'Energy today',text:'',num:'15.2 kWh',img:'',href:''},{size:'small',look:'card',visual:'progress',title:'Battery',text:'',num:'80%',img:'',href:''},{size:'wide',look:'card',visual:'bars',title:'Weekly use',text:'',num:'',img:'',href:''}]}),{anchor:'features'}),
       Object.assign(S('faq'),{anchor:'faq'}),S('join',{title:'Get the app'}),S('footer')]},
+  alarmApp:{name:'Alarm clock app', desc:'Green LCD alarm clock: big segment digits, tape dial, alarm card and a time picker', theme:'lcd', font:'lcd',
+    build:()=>[S('nav',{logo:'YOUR APP',links:[{label:'App',href:'#app'},{label:'Features',href:'#features'},{label:'FAQ',href:'#faq'}],cta:'Get the app',mobile:'tabs'}),
+      Object.assign(S('appShow',{side:'right',kicker:'Your alarm app',title:'Wake up the way you like',text:'Say what makes your alarm different. Replace this with your own words.',cta1:'Get the app',cta2:'See features',screens:[{kind:'clock',title:'09:40',sub:'The next alarm in 19 min',a:'09:50',b:'Your song · Your artist',c:'MON,TUE,WED,THU,FRI,SAT,SUN',d:'9:41',e:''},{kind:'picker',title:'09:50',sub:'Choose time',a:'Sound, Wake up',b:'Snooze, Every 10 min',c:'Repeat, No',d:'',e:''}]}),{anchor:'app'}),
+      Object.assign(S('tiles',{kicker:'Features',title:'Everything an alarm should do',tiles:[{icon:'alarm-clock',title:'Smart alarms',text:'Describe this feature in one line.'},{icon:'music',title:'Wake to your music',text:'Describe this feature in one line.'},{icon:'bell',title:'Gentle snooze',text:'Describe this feature in one line.'}]}),{anchor:'features'}),
+      Object.assign(S('faq'),{anchor:'faq'}),S('join',{title:'Never miss a morning'}),S('footer')]},
   uiKit:{name:'Design system', desc:'Coral and teal component board: buttons, inputs, toggles, calendar, toast, table and cards', theme:'coral', font:'inter',
     build:()=>[S('nav',{links:[{label:'Components',href:'#kit'},{label:'Patterns',href:'#patterns'},{label:'Docs',href:'#faq'}],cta:'Get the kit',mobile:'menu'}),
       S('statement',{layout:'split',fx:'notch',small:'',kicker:'Your design system',title:'One kit,\nevery screen',text:'Tokens, components and patterns your team can build with. Replace this with your own words.',cta1:'Get the kit',cta2:'Read the docs',img:a('topoBlue'),stats:[{num:'60+',label:'components'},{num:'12',label:'patterns'},{num:'2',label:'themes'}]}),
@@ -1002,6 +1033,15 @@ const TEMPLATES = {
   blank:{name:'Blank page', desc:'Navigation, one empty canvas and a footer', theme:'paper', font:'grotesk',
     build:()=>[S('nav',{logo:'My site',links:[{label:'About',href:'#'},{label:'Contact',href:'#'}],cta:'Contact'}),S('blank',{height:600,color:'bg'}),S('footer',{logo:'My site',fine:'© My site'})]},
 };
+/* template groups for the carousels: type, style, and whether it was designed phone-first */
+const TPL_META = {
+  ridanza:['Apps','Dark'], product:['Shop and products','Bold colour'], dashboard:['Dashboards and data','Neon and glow'], retro:['Shop and products','Retro and pixel'], studio:['Shop and products','Light'],
+  pixelAgent:['AI and tech','Retro and pixel'], pixelAgency:['Business and agency','Retro and pixel'], tradeBento:['Business and agency','Dark'], aiProduct:['AI and tech','Light'], benefits:['Business and agency','Dark'], workspace:['Dashboards and data','Light'],
+  salesApp:['Apps','Light',1], chatApp:['Apps','Bold colour',1], voiceApp:['AI and tech','Neon and glow',1], weatherApp:['Apps','Glass and gradient',1], smartHome:['Apps','Dark',1], alarmApp:['Apps','Retro and pixel',1], uiKit:['Design kits','Bold colour'],
+  club:['Creators and social','Light'], vlog:['Creators and social','Bold colour'], shop:['Shop and products','Light'], social:['Creators and social','Dark',1], channel:['Creators and social','Dark'], blank:['Basics','Light'],
+};
+for(const [k, t] of Object.entries(TEMPLATES)){ const m = TPL_META[k] || ['Basics','Light']; t.type = m[0]; t.style = m[1]; t.phone = !!m[2]; }
+
 
 function blankSite(tpl='ridanza') /* key kept for saved projects; shown as App launch */{
   const t = TEMPLATES[tpl];

@@ -63,7 +63,7 @@ function renderCanvas(){
 }
 function layout(){
   const fw = view === 'desktop' ? 1200 : 390; const avail = stage.clientWidth - (isPhone() ? 20 : 64);
-  scale = zoom === 'fit' ? Math.min(1, avail / fw) : zoom;
+  scale = zoom === 'fit' ? Math.min(1, avail / fw) : zoom === 'page' ? Math.max(.05, Math.min(1, avail / fw, (stage.clientHeight - 60) / Math.max(1, frame.offsetHeight))) : zoom;
   frame.style.transform = `scale(${scale})`;
   fwrap.style.width = fw * scale + 'px'; fwrap.style.height = frame.offsetHeight * scale + 'px';
   $('#zLbl').textContent = Math.round(scale * 100) + '%';
@@ -163,12 +163,43 @@ async function photoSearch(){
 async function copyToUploads(url, credit){
   try { const b = await (await fetch(url)).blob(); const f = new File([b], (credit || 'photo').replace(/\W+/g, '-').slice(0, 40) + '.jpg', {type:b.type || 'image/jpeg'}); readFiles([f]); } catch(e) { toast('That photo could not be copied here. Try it in a normal browser tab.'); }
 }
+/* ---------- template carousels, grouped by type or style; phone-first templates show in a phone ---------- */
+let tplGroup = (() => { try { return localStorage.getItem('ws-tplgroup') || 'type'; } catch(e) { return 'type'; } })();
+const TPL_GROUPS = [['type','By type'],['style','By style'],['device','Phone or desktop']];
+const tplTheme = t => Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : 14});
+function tplThumb(k){
+  const t = TEMPLATES[k], th = tplTheme(t), tmp = {uploads:(site && site.uploads) || [], theme:th}, secs = t.build().slice(0, t.phone ? 2 : 3).map(x => renderSection(x, tmp)).join('');
+  if(t.phone) return `<div class="tphone" aria-hidden="true" inert><div class="tph-scr" style="background:${th.bg}"><div class="site" data-w="390" style="${themeVars(th)}">${secs}</div></div></div>`;
+  return `<div class="hthumb" aria-hidden="true" inert><div class="site" data-w="1200" style="${themeVars(th)}">${secs}</div></div>`;
+}
+function tplInfo(k){
+  const t = TEMPLATES[k], th = THEMES[t.theme], f = FONTS[t.font], n = t.build().length;
+  return `<div class="tinfo"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><span class="tchips">${t.phone ? `<em class="mfp">${icon('smartphone', 12)} Made for phone</em>` : ''}<em>${esc(t.type)}</em><em>${esc(t.style)}</em></span>` +
+    (t.phone ? `<span class="tsw">${['bg','surface','accent','text','muted'].map(c => `<i style="background:${th[c]}"></i>`).join('')}</span><small class="tmeta">${esc(th.name || t.theme)} theme · ${esc(f ? f.label.replace(/\s*\(.*\)/, '') : t.font)} · ${n} sections</small>` : '') + `</div>`;
+}
+function tplCard(k, where){
+  const t = TEMPLATES[k];
+  if(k === 'blank' && where === 'home') return `<div class="tcard blankc" data-new="blank" tabindex="0" role="button"><span class="hthumb plus"><b>+</b></span><div class="tside"><div class="tinfo"><b>Blank site</b><small>Start from nothing and add sections</small></div></div></div>`;
+  const attr = where === 'home' ? `data-new="${k}" tabindex="0" role="button"` : `data-tpl="${k}"`;
+  const acts = where === 'home' ? '' : `<div class="acts"><button class="btn2 sm pri" data-usetpl="${k}">Use for this page</button><button class="btn2 sm" data-addtpl="${k}">Add its sections</button></div>`;
+  return `<div class="tcard${t.phone ? ' isph' : ''}" ${attr}>${tplThumb(k)}<div class="tside">${tplInfo(k)}${acts}</div></div>`;
+}
+function tplCarousels(where){
+  const keyOf = t => tplGroup === 'device' ? (t.phone ? 'Made for phone' : 'Desktop and phone') : t[tplGroup] || 'Other';
+  const order = ['blank', ...Object.keys(TEMPLATES).filter(k => k !== 'blank')], groups = {};
+  for(const k of order) (groups[keyOf(TEMPLATES[k])] = groups[keyOf(TEMPLATES[k])] || []).push(k);
+  return `<div class="seg tgrp" role="group" aria-label="Group templates">${TPL_GROUPS.map(([k, l]) => `<button data-tgroup="${k}" aria-pressed="${tplGroup === k}">${l}</button>`).join('')}</div>` +
+    Object.entries(groups).map(([g, ks]) => `<section class="crow"><div class="crow-h"><b>${esc(g)}</b><small>${ks.length}</small><span class="grow"></span><button class="ib" data-cs="-1" aria-label="Scroll ${esc(g)} left">${icon('chevron-left', 16)}</button><button class="ib" data-cs="1" aria-label="Scroll ${esc(g)} right">${icon('chevron-right', 16)}</button></div><div class="ctrack">${ks.map(k => tplCard(k, where)).join('')}</div></section>`).join('');
+}
+function fitIn(root){ requestAnimationFrame(() => $$('.hthumb .site, .tph-scr .site', root).forEach(x => { const w = x.parentNode.clientWidth; if(w) x.style.transform = `scale(${w / (+x.dataset.w || 1200)})`; })); }
+document.addEventListener('click', e => {
+  const cs = e.target.closest('[data-cs]'); if(cs){ const tr = cs.closest('.crow').querySelector('.ctrack'); tr.scrollBy({left:+cs.dataset.cs * tr.clientWidth * .85, behavior:'smooth'}); return; }
+  const tg = e.target.closest('[data-tgroup]'); if(tg){ tplGroup = tg.dataset.tgroup; try { localStorage.setItem('ws-tplgroup', tplGroup); } catch(err) {} if(!home.hidden) renderHome(); else renderDrawer(); }
+});
 function renderDrawer(){
   const d = $('#drawer'); let h = '';
   if(tab === 'templates'){
-    h = `<h3 class="pt">Templates</h3><p class="sub">A whole page to start from. Every part stays editable.</p><div class="lib">` +
-      Object.entries(TEMPLATES).map(([k, t]) => { const tmp = Object.assign(clone(site), {theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : 14})}); const secs = t.build().slice(0, 3);
-        return `<div class="libcard" data-tpl="${k}" style="cursor:default"><div class="th"><div class="site" style="${themeVars(tmp.theme)}">${secs.map(s => renderSection(s, tmp)).join('')}</div></div><div class="meta"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="acts" style="margin:8px 0 0"><button class="btn2 sm pri" data-usetpl="${k}">Use for this page</button><button class="btn2 sm" data-addtpl="${k}">Add its sections</button></div></div></div>`; }).join('') + `</div>`;
+    h = `<h3 class="pt">Templates</h3><p class="sub">A whole page to start from. Every part stays editable. Swipe each row.</p>` + tplCarousels('drawer');
   }
   if(tab === 'sections'){
     const groups = {}; for(const [k, s] of Object.entries(SECTIONS)) (groups[s.group] = groups[s.group] || []).push([k, s]);
@@ -221,6 +252,7 @@ function renderDrawer(){
         (s.elements || []).slice().sort((a, b) => (b.z || 1) - (a.z || 1)).map(e => `<div class="layer child${sel && sel.eid === e.id ? ' on' : ''}" data-ls="${s.id}" data-le="${e.id}"><span>${esc(ELEMENTS[e.kind].name)}${e.props.text ? ': ' + esc(String(e.props.text).slice(0, 24)) : ''}</span></div>`).join(''); }).join('');
   }
   d.innerHTML = h;
+  if(tab === 'templates') fitIn(d);
 }
 
 /* ---------- inspector ---------- */
@@ -255,6 +287,15 @@ function fieldHTML(f, base, v){
   }
   return `<div class="f"><label for="${id}">${esc(f.l)}</label><input type="text" id="${id}" data-path="${path}" value="${esc(v)}"></div>`;
 }
+const CATS = {text:['Text','type'], links:['Links','link'], lists:['Lists','list'], media:['Pictures','image'], style:['Style','palette'], motion:['Motion','sparkles'], position:['Position','move']};
+let inspCat = 'text';
+function fieldCat(f){ if(f.t === 'list') return 'lists'; if(f.t === 'img' || (f.t === 'select' && f.k === 'icon')) return 'media'; if(/href|link|url/i.test(f.k)) return 'links'; if(['select','bool','num'].includes(f.t)) return 'style'; return 'text'; }
+function catsHTML(C){
+  const keys = Object.keys(CATS).filter(k => C[k]); if(!keys.length) return ''; const a = keys.includes(inspCat) ? inspCat : keys[0];
+  return `<div class="icats" role="tablist" aria-label="Edit menus">${keys.map(k => `<button role="tab" data-cat="${k}" aria-selected="${k === a}" title="${CATS[k][0]}">${icon(CATS[k][1], 18)}<span>${CATS[k][0]}</span></button>`).join('')}</div>` +
+    keys.map(k => `<div class="icat" data-catp="${k}"${k === a ? '' : ' hidden'}>${C[k]}</div>`).join('');
+}
+function showCat(k){ const i = $('#insp'); if(!i.querySelector(`[data-catp="${k}"]`)) return; inspCat = k; $$('[data-cat]', i).forEach(b => b.setAttribute('aria-selected', b.dataset.cat === k)); $$('[data-catp]', i).forEach(p => p.hidden = p.dataset.catp !== k); }
 function renderInsp(){
   const i = $('#insp'); let h = '';
   if(!sel){
@@ -267,49 +308,72 @@ function renderInsp(){
       <p class="sub">Shortcuts: Delete removes, arrows nudge (Shift for 10px), Ctrl+D duplicates, Ctrl+Z undoes, Esc deselects.</p>`;
   } else if(!sel.eid){
     const s = secById(sel.sid), d = SECTIONS[s.type];
+    const C = {text:'', links:'', lists:'', media:'', style:'', motion:''};
+    for(const f of d.fields) C[fieldCat(f)] += fieldHTML(f, 'props.', s.props[f.k]);
+    C.links += `<div class="f"><label for="sAnchor">Link name (#), so buttons can jump here</label><input type="text" id="sAnchor" value="${esc(s.anchor || '')}" placeholder="${s.id}"></div>`;
+    C.media += `<p class="grp">Parallax background</p>` + imgField('bgImg', s.bgImg || '', 'Background image behind this section');
+    C.motion = `<div class="f"><label for="sAnim">Transition in</label><select id="sAnim">${SEC_ANIMS.map(([k, l]) => `<option value="${k}"${(s.anim || 'none') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` +
+      (s.bgImg ? `<div class="f"><label for="sBgPar">Parallax depth: ${s.bgPar == null ? .2 : s.bgPar}</label><input type="range" id="sBgPar" min="0" max="0.5" step="0.05" data-path="bgPar" data-num value="${s.bgPar == null ? .2 : s.bgPar}"></div><div class="f"><label for="sBgDim">Tint over the image: ${s.bgDim == null ? .4 : s.bgDim}</label><input type="range" id="sBgDim" min="0" max="0.9" step="0.05" data-path="bgDim" data-num value="${s.bgDim == null ? .4 : s.bgDim}"></div>` : '<p class="sub">Add a background image under Pictures and it slides slower than the page as you scroll. See it in Preview.</p>');
     h = `<h3 class="pt">${esc(d.name)}</h3><p class="sub">${esc(d.desc)}</p>
-      <div class="acts"><button class="btn2 sm" data-act="up">Move up</button><button class="btn2 sm" data-act="down">Move down</button><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>
-      ${d.fields.map(f => fieldHTML(f, 'props.', s.props[f.k])).join('')}
-      <div class="row2"><div class="f"><label for="sAnchor">Link name (#)</label><input type="text" id="sAnchor" value="${esc(s.anchor || '')}" placeholder="${s.id}"></div>
-      <div class="f"><label for="sAnim">Transition in</label><select id="sAnim">${SEC_ANIMS.map(([k, l]) => `<option value="${k}"${(s.anim || 'none') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
-      <p class="grp">Parallax background</p>${imgField('bgImg', s.bgImg || '', 'Background image behind this section')}
-      ${s.bgImg ? `<div class="f"><label for="sBgPar">Parallax depth: ${s.bgPar == null ? .2 : s.bgPar}</label><input type="range" id="sBgPar" min="0" max="0.5" step="0.05" data-path="bgPar" data-num value="${s.bgPar == null ? .2 : s.bgPar}"></div><div class="f"><label for="sBgDim">Tint over the image: ${s.bgDim == null ? .4 : s.bgDim}</label><input type="range" id="sBgDim" min="0" max="0.9" step="0.05" data-path="bgDim" data-num value="${s.bgDim == null ? .4 : s.bgDim}"></div>` : '<p class="sub">Pick an image and it slides slower than the page as you scroll. See it in Preview.</p>'}`;
+      <div class="acts"><button class="btn2 sm" data-act="up">Move up</button><button class="btn2 sm" data-act="down">Move down</button><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>` + catsHTML(C);
   } else {
     const e = elById(sel.sid, sel.eid), p = e.props, an = e.anim || {type:'none'};
-    h = `<h3 class="pt">${esc(ELEMENTS[e.kind].name)}</h3><p class="sub">Drag to move, pull the handles to resize. ${TEXTY.includes(e.kind) ? 'Double-click to type.' : ''}</p>`;
-    if('text' in p) h += `<div class="f"><label for="eText">Text</label><textarea id="eText" data-path="props.text" style="min-height:56px">${esc(p.text)}</textarea></div>`;
-    if('style' in p && e.kind === 'title') h += `<div class="f"><span>Title style</span><div class="seg">${['solid','outline','accent','gradient','highlight'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
-    if('items' in p) h += fieldHTML(L('items','Slides',[T('src','Image','img')]), 'props.', p.items) + `<div class="f"><label for="eInt">Change every: ${p.interval}s</label><input type="range" id="eInt" min="1.5" max="8" step=".5" data-path="props.interval" data-num value="${p.interval}"></div>`;
-    if('url' in p) h += `<div class="f"><label for="eUrl">Video link (YouTube, Vimeo or an .mp4 address)</label><input type="text" id="eUrl" data-path="props.url" value="${esc(p.url)}"></div><div class="f"><label for="eCap">Caption</label><input type="text" id="eCap" data-path="props.caption" value="${esc(p.caption)}"></div><p class="sub">The video plays when a visitor clicks it on the published page. This viewer blocks other sites, so it shows the cover only.</p>`;
-    if('speed' in p) h += `<div class="f"><label for="eSpd">Parallax depth: ${p.speed}</label><input type="range" id="eSpd" min="-0.4" max="0.4" step="0.05" data-path="props.speed" data-num value="${p.speed}"></div><p class="sub">The picture drifts inside its frame as the page scrolls. Higher is deeper; negative moves the other way. See it in Preview.</p>`;
-    if('word' in p) h += `<div class="f"><label for="eWord">Word behind the subject</label><input type="text" id="eWord" data-path="props.word" value="${esc(p.word)}"></div>`;
-    if('fs' in p) h += `<div class="f"><label for="eFs">Size: ${p.fs}px</label><input type="range" id="eFs" min="10" max="220" data-path="props.fs" data-num value="${p.fs}"></div>`;
-    if('font' in p) h += `<div class="f"><span>Font</span><div class="seg">${['display','body'].map(o => `<button data-set="props.font" data-v="${o}" aria-pressed="${p.font === o}">${o === 'display' ? 'Headline' : 'Body'}</button>`).join('')}</div></div>`;
-    if('align' in p) h += `<div class="f"><span>Align</span><div class="seg">${['left','center','right'].map(o => `<button data-set="props.align" data-v="${o}" aria-pressed="${p.align === o}">${o}</button>`).join('')}</div></div>`;
-    if('color' in p) h += colorField('props.color', p.color, e.kind === 'icon' ? 'Colour' : 'Text colour');
-    if('fill' in p) h += colorField('props.fill', p.fill, 'Fill');
-    if('style' in p && e.kind !== 'title') h += `<div class="f"><span>Style</span><div class="seg">${['solid','ghost'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
-    if('href' in p) h += `<div class="f"><label for="eHref">Link (#section, page.html or https://)</label><input type="text" id="eHref" data-path="props.href" value="${esc(p.href)}"></div>`;
-    if('src' in p) h += imgField('props.src', p.src, e.kind === 'phone' ? 'Screen' : e.kind === 'video' ? 'Cover image' : 'Image');
-    if('plate' in p) h += imgField('props.plate', p.plate, 'Photo') + imgField('props.cut', p.cut, 'Cut-out in front of the word');
-    if('fit' in p) h += `<div class="f"><span>Fit</span><div class="seg">${['cover','contain'].map(o => `<button data-set="props.fit" data-v="${o}" aria-pressed="${p.fit === o}">${o === 'cover' ? 'Fill box' : 'Whole image'}</button>`).join('')}</div></div>`;
-    if('shape' in p) h += `<div class="f"><span>Shape</span><div class="seg">${['rect','circle'].map(o => `<button data-set="props.shape" data-v="${o}" aria-pressed="${p.shape === o}">${o === 'rect' ? 'Rectangle' : 'Circle'}</button>`).join('')}</div></div>`;
-    if('radius' in p) h += `<div class="f"><label for="eRad">Corners: ${p.radius}px</label><input type="range" id="eRad" min="0" max="240" data-path="props.radius" data-num value="${p.radius}"></div>`;
-    if('icon' in p) h += iconField('props.icon', p.icon, 'Icon');
-    h += `<div class="f"><label for="eOp">Opacity: ${Math.round((p.opacity == null ? 1 : p.opacity) * 100)}%</label><input type="range" id="eOp" min="0.1" max="1" step="0.05" data-path="props.opacity" data-num value="${p.opacity == null ? 1 : p.opacity}"></div>
-      <p class="grp">Animation</p><div class="f"><select id="eAnim">${[['none','None'],['fade','Fade in'],['rise','Rise in'],['zoom','Zoom in'],['pop','Pop in'],['slide','Slide in from left'],['parallax','Parallax while scrolling']].map(([k, l]) => `<option value="${k}"${an.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-      ${an.type === 'parallax' ? `<div class="f"><label for="eSp">Speed: ${an.speed || .1}</label><input type="range" id="eSp" min="-0.4" max="0.4" step="0.02" data-path="anim.speed" data-num value="${an.speed || .1}"></div>` : an.type !== 'none' ? `<div class="f"><label for="eDl">Delay: ${an.delay || 0}s</label><input type="range" id="eDl" min="0" max="1.2" step="0.1" data-path="anim.delay" data-num value="${an.delay || 0}"></div>` : ''}
-      <p class="grp">Position on a 1200px-wide page</p><div class="row4">${['x','y','w','h'].filter(k => k !== 'h' || !TEXTY.includes(e.kind)).map(k => `<label class="f"><span>${k.toUpperCase()}</span><input type="number" data-path="${k}" data-num value="${Math.round(e[k] || 0)}"></label>`).join('')}</div>
-      <div class="acts"><button class="btn2 sm" data-act="front">Bring forward</button><button class="btn2 sm" data-act="back">Send backward</button><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>`;
+    const C = {text:'', links:'', media:'', style:'', motion:'', position:''};
+    h = `<h3 class="pt">${esc(ELEMENTS[e.kind].name)}</h3><p class="sub">Drag to move, pull the handles to resize. ${TEXTY.includes(e.kind) ? 'Double-click to type.' : ''}</p><div class="acts"><button class="btn2 sm" data-act="dup">Duplicate</button><button class="btn2 sm danger" data-act="del">Delete</button></div>`;
+    if('text' in p) C.text += `<div class="f"><label for="eText">Text</label><textarea id="eText" data-path="props.text" style="min-height:56px">${esc(p.text)}</textarea></div>`;
+    if('word' in p) C.text += `<div class="f"><label for="eWord">Word behind the subject</label><input type="text" id="eWord" data-path="props.word" value="${esc(p.word)}"></div>`;
+    if('url' in p) C.links += `<div class="f"><label for="eUrl">Video link (YouTube, Vimeo or an .mp4 address)</label><input type="text" id="eUrl" data-path="props.url" value="${esc(p.url)}"></div><p class="sub">The video plays when a visitor clicks it on the published page. This viewer blocks other sites, so it shows the cover only.</p>` , C.text += `<div class="f"><label for="eCap">Caption</label><input type="text" id="eCap" data-path="props.caption" value="${esc(p.caption)}"></div>`;
+    if('href' in p) C.links += `<div class="f"><label for="eHref">Link (#section, page.html or https://)</label><input type="text" id="eHref" data-path="props.href" value="${esc(p.href)}"></div>`;
+    if('items' in p) C.media += fieldHTML(L('items','Slides',[T('src','Image','img')]), 'props.', p.items) + `<div class="f"><label for="eInt">Change every: ${p.interval}s</label><input type="range" id="eInt" min="1.5" max="8" step=".5" data-path="props.interval" data-num value="${p.interval}"></div>`;
+    if('src' in p) C.media += imgField('props.src', p.src, e.kind === 'phone' ? 'Screen' : e.kind === 'video' ? 'Cover image' : 'Image');
+    if('plate' in p) C.media += imgField('props.plate', p.plate, 'Photo') + imgField('props.cut', p.cut, 'Cut-out in front of the word');
+    if('icon' in p) C.media += iconField('props.icon', p.icon, 'Icon');
+    if('style' in p && e.kind === 'title') C.style += `<div class="f"><span>Title style</span><div class="seg">${['solid','outline','accent','gradient','highlight'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
+    if('fs' in p) C.style += `<div class="f"><label for="eFs">Size: ${p.fs}px</label><input type="range" id="eFs" min="10" max="220" data-path="props.fs" data-num value="${p.fs}"></div>`;
+    if('font' in p) C.style += `<div class="f"><span>Font</span><div class="seg">${['display','body'].map(o => `<button data-set="props.font" data-v="${o}" aria-pressed="${p.font === o}">${o === 'display' ? 'Headline' : 'Body'}</button>`).join('')}</div></div>`;
+    if('align' in p) C.style += `<div class="f"><span>Align</span><div class="seg">${['left','center','right'].map(o => `<button data-set="props.align" data-v="${o}" aria-pressed="${p.align === o}">${o}</button>`).join('')}</div></div>`;
+    if('color' in p) C.style += colorField('props.color', p.color, e.kind === 'icon' ? 'Colour' : 'Text colour');
+    if('fill' in p) C.style += colorField('props.fill', p.fill, 'Fill');
+    if('style' in p && e.kind !== 'title') C.style += `<div class="f"><span>Style</span><div class="seg">${['solid','ghost'].map(o => `<button data-set="props.style" data-v="${o}" aria-pressed="${p.style === o}">${o}</button>`).join('')}</div></div>`;
+    if('fit' in p) C.style += `<div class="f"><span>Fit</span><div class="seg">${['cover','contain'].map(o => `<button data-set="props.fit" data-v="${o}" aria-pressed="${p.fit === o}">${o === 'cover' ? 'Fill box' : 'Whole image'}</button>`).join('')}</div></div>`;
+    if('shape' in p) C.style += `<div class="f"><span>Shape</span><div class="seg">${['rect','circle'].map(o => `<button data-set="props.shape" data-v="${o}" aria-pressed="${p.shape === o}">${o === 'rect' ? 'Rectangle' : 'Circle'}</button>`).join('')}</div></div>`;
+    if('radius' in p) C.style += `<div class="f"><label for="eRad">Corners: ${p.radius}px</label><input type="range" id="eRad" min="0" max="240" data-path="props.radius" data-num value="${p.radius}"></div>`;
+    C.style += `<div class="f"><label for="eOp">Opacity: ${Math.round((p.opacity == null ? 1 : p.opacity) * 100)}%</label><input type="range" id="eOp" min="0.1" max="1" step="0.05" data-path="props.opacity" data-num value="${p.opacity == null ? 1 : p.opacity}"></div>`;
+    if('speed' in p) C.motion += `<div class="f"><label for="eSpd">Parallax depth: ${p.speed}</label><input type="range" id="eSpd" min="-0.4" max="0.4" step="0.05" data-path="props.speed" data-num value="${p.speed}"></div><p class="sub">The picture drifts inside its frame as the page scrolls. Higher is deeper; negative moves the other way. See it in Preview.</p>`;
+    C.motion += `<div class="f"><label for="eAnim">Animation</label><select id="eAnim">${[['none','None'],['fade','Fade in'],['rise','Rise in'],['zoom','Zoom in'],['pop','Pop in'],['slide','Slide in from left'],['parallax','Parallax while scrolling']].map(([k, l]) => `<option value="${k}"${an.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${an.type === 'parallax' ? `<div class="f"><label for="eSp">Speed: ${an.speed || .1}</label><input type="range" id="eSp" min="-0.4" max="0.4" step="0.02" data-path="anim.speed" data-num value="${an.speed || .1}"></div>` : an.type !== 'none' ? `<div class="f"><label for="eDl">Delay: ${an.delay || 0}s</label><input type="range" id="eDl" min="0" max="1.2" step="0.1" data-path="anim.delay" data-num value="${an.delay || 0}"></div>` : ''}`;
+    C.position = `<p class="sub">Position on a 1200px-wide page</p><div class="row4">${['x','y','w','h'].filter(k => k !== 'h' || !TEXTY.includes(e.kind)).map(k => `<label class="f"><span>${k.toUpperCase()}</span><input type="number" data-path="${k}" data-num value="${Math.round(e[k] || 0)}"></label>`).join('')}</div>
+      <div class="acts"><button class="btn2 sm" data-act="front">Bring forward</button><button class="btn2 sm" data-act="back">Send backward</button></div>`;
+    h += catsHTML(C);
   }
   i.innerHTML = h;
-  if(focusField){ const f = i.querySelector(`[data-imgf="${focusField}"]`); if(f) f.scrollIntoView({block:'center'}); }
+  if(focusField){ const f = i.querySelector(`[data-imgf="${focusField}"],[data-path="${focusField}"],[data-icpick="${focusField}"]`) || i.querySelector(`details.li[open]`); const c = f && f.closest('[data-catp]'); if(c) showCat(c.dataset.catp); if(f) f.scrollIntoView({block:'center'}); }
 }
 function selTarget(){ if(!sel) return null; return sel.eid ? elById(sel.sid, sel.eid) : secById(sel.sid); }
 
 /* ---------- actions ---------- */
 function select(s){ sel = s; focusField = null; if(editing) endEdit(); if(s && tab !== 'edit' && tab !== 'layers'){ tab = 'edit'; renderRail(); } drawOv(); renderInsp(); if(tab === 'layers') renderDrawer(); showPanel(); }
-function showPanel(){ $('#insp').hidden = tab !== 'edit'; $('#drawer').hidden = tab === 'edit'; document.body.classList.toggle('sheet', sheet); }
+function showPanel(){ $('#insp').hidden = tab !== 'edit'; $('#drawer').hidden = tab === 'edit'; document.body.classList.toggle('sheet', sheet); const t = TABS.find(x => x[0] === tab); $('#pName').textContent = t ? t[1] : ''; }
+/* panel: docked (default), small, floating (undocked) or minimized; remembered in this browser */
+const pst = Object.assign({mode:'dock', compact:false}, (() => { try { return JSON.parse(localStorage.getItem('ws-panel')) || {}; } catch(e) { return {}; } })());
+function applyPanel(){
+  const b = document.body, pn = $('#panel');
+  b.classList.toggle('p-compact', !!pst.compact); b.classList.toggle('p-float', pst.mode === 'float'); b.classList.toggle('p-min', pst.mode === 'min');
+  $('#pCompact').setAttribute('aria-pressed', !!pst.compact); $('#pCompact').title = pst.compact ? 'Full-size panel' : 'Small panel';
+  $('#pFloat').title = pst.mode === 'float' ? 'Dock the panel on the right' : 'Undock: float the panel over the page';
+  if(pst.mode === 'float'){ const w = Math.min(pst.w || 340, innerWidth - 20), h = Math.min(pst.h || Math.round(innerHeight * .72), innerHeight - 20); pn.style.setProperty('--pw', w + 'px'); pn.style.setProperty('--ph', h + 'px'); pn.style.setProperty('--px', Math.max(4, Math.min(innerWidth - w - 4, pst.x == null ? innerWidth - w - 90 : pst.x)) + 'px'); pn.style.setProperty('--py', Math.max(4, Math.min(innerHeight - 60, pst.y == null ? 64 : pst.y)) + 'px'); }
+  try { localStorage.setItem('ws-panel', JSON.stringify(pst)); } catch(e) {}
+  requestAnimationFrame(() => { layout(); if(tab === 'templates') fitIn($('#drawer')); });
+}
+$('#pCompact').onclick = () => { pst.compact = !pst.compact; applyPanel(); };
+$('#pFloat').onclick = () => { pst.mode = pst.mode === 'float' ? 'dock' : 'float'; applyPanel(); };
+$('#pMin').onclick = () => { pst.mode = 'min'; applyPanel(); const t = document.createElement('div'); t.className = 'pmin-tip'; t.textContent = 'Panel minimized. Click any icon on the right to open it.'; document.body.append(t); setTimeout(() => t.remove(), 2600); };
+{ let pd = null; const pn = $('#panel');
+  $('#pbar').addEventListener('pointerdown', e => { if(pst.mode !== 'float' || e.target.closest('button') || isPhone()) return; const r = pn.getBoundingClientRect(); pd = {dx:e.clientX - r.left, dy:e.clientY - r.top}; $('#pbar').setPointerCapture(e.pointerId); e.preventDefault(); });
+  $('#pbar').addEventListener('pointermove', e => { if(!pd) return; pst.x = Math.round(Math.max(0, Math.min(innerWidth - 120, e.clientX - pd.dx))); pst.y = Math.round(Math.max(0, Math.min(innerHeight - 40, e.clientY - pd.dy))); pn.style.setProperty('--px', pst.x + 'px'); pn.style.setProperty('--py', pst.y + 'px'); });
+  $('#pbar').addEventListener('pointerup', () => { if(pd){ pd = null; applyPanel(); } });
+  $('#pbar').addEventListener('dblclick', e => { if(!e.target.closest('button') && !isPhone()){ pst.mode = pst.mode === 'float' ? 'dock' : 'float'; applyPanel(); } });
+  new ResizeObserver(() => { if(pst.mode !== 'float' || isPhone()) return; const r = pn.getBoundingClientRect(); if(r.width && (Math.abs(r.width - (pst.w || 0)) > 2 || Math.abs(r.height - (pst.h || 0)) > 2)){ pst.w = Math.round(r.width); pst.h = Math.round(r.height); try { localStorage.setItem('ws-panel', JSON.stringify(pst)); } catch(e) {} } }).observe(pn); }
 const isPhone = () => matchMedia('(max-width:760px)').matches;
 let sheet = false;
 $('#sheetX').onclick = () => { sheet = false; showPanel(); };
@@ -371,6 +435,7 @@ frame.addEventListener('pointerdown', e => {
   const im = e.target.closest('[data-img]');
   if(!sel || sel.sid !== sid || sel.eid) select({sid});
   if(im){ focusField = 'props.' + im.dataset.img; renderInsp(); }
+  else { const tf = e.target.closest('[data-f]'); if(tf){ focusField = 'props.' + tf.dataset.f; renderInsp(); } }
 });
 ov.addEventListener('pointerdown', e => {
   const hd = e.target.closest('[data-h]'); if(!hd || !sel || !sel.eid) return;
@@ -502,7 +567,7 @@ function dropTarget(cx, cy){
 }
 
 /* ---------- drawer and inspector events ---------- */
-$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; if(isPhone()){ if(sheet && tab === b.dataset.tab){ sheet = false; showPanel(); return; } sheet = true; } tab = b.dataset.tab; renderRail(); if(tab === 'edit') renderInsp(); else renderDrawer(); showPanel(); });
+$('#rail').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(!b) return; if(pst.mode === 'min' && !isPhone()){ pst.mode = 'dock'; applyPanel(); } if(isPhone()){ if(sheet && tab === b.dataset.tab){ sheet = false; showPanel(); return; } sheet = true; } tab = b.dataset.tab; renderRail(); if(tab === 'edit') renderInsp(); else renderDrawer(); showPanel(); });
 $('#drawer').addEventListener('click', e => {
   if(e.target.closest('#psGo')){ ps.q = $('#psQ').value; photoSearch(); return; }
   const pc = e.target.closest('[data-pscopy]'); if(pc){ const x = ps.res[+pc.dataset.pscopy]; copyToUploads(x.full, x.credit); return; }
@@ -570,6 +635,7 @@ insp.addEventListener('change', e => {
   if(t.id === 'pTitle' || t.id === 'pSlug') renderTop();
 });
 insp.addEventListener('click', e => {
+  const cb = e.target.closest('[data-cat]'); if(cb){ showCat(cb.dataset.cat); const pnl = cb.closest('aside'); if(pnl) pnl.scrollTop = 0; return; }
   const ip = e.target.closest('[data-icpick]'); if(ip){ e.preventDefault(); return iconDlg(ip.dataset.icpick); }
   const b = e.target.closest('button'); if(!b) return; const tg = selTarget();
   if(b.dataset.act) return act(b.dataset.act);
@@ -608,9 +674,22 @@ $('#pageSel').addEventListener('change', e => { pageId = e.target.value; sel = n
 $('#addPage').onclick = () => { const p = {id:uid('p'), title:'Page ' + (site.pages.length + 1), slug:'page-' + (site.pages.length + 1), sections:TEMPLATES.blank.build()}; p.sections[0].props.logo = site.name; change(() => { site.pages.push(p); pageId = p.id; sel = null; }); toast('New page added. Pick a template or drag in sections.'); tab = 'templates'; renderRail(); renderDrawer(); };
 $('#vD').onclick = () => { view = 'desktop'; renderTop(); renderCanvas(); };
 $('#vM').onclick = () => { view = 'mobile'; renderTop(); renderCanvas(); };
-$('#zIn').onclick = () => { zoom = Math.min(2, Math.round((scale + .1) * 10) / 10); layout(); };
-$('#zOut').onclick = () => { zoom = Math.max(.2, Math.round((scale - .1) * 10) / 10); layout(); };
+function zoomTo(ns, cx, cy){
+  ns = Math.max(.05, Math.min(3, ns)); const r = stage.getBoundingClientRect(); if(cx == null){ cx = r.width / 2; cy = r.height / 2; }
+  const w = fwrap.getBoundingClientRect(), fx = (r.left + cx - w.left) / scale, fy = (r.top + cy - w.top) / scale;
+  zoom = ns; layout(); const w2 = fwrap.getBoundingClientRect();
+  stage.scrollLeft += w2.left + fx * scale - (r.left + cx); stage.scrollTop += w2.top + fy * scale - (r.top + cy);
+}
+const ZSTEPS = [.05,.1,.15,.2,.25,.33,.5,.67,.75,.9,1,1.25,1.5,2,3];
+$('#zIn').onclick = () => zoomTo(ZSTEPS.find(z => z > scale + .001) || 3);
+$('#zOut').onclick = () => zoomTo([...ZSTEPS].reverse().find(z => z < scale - .001) || .05);
 $('#zFit').onclick = () => { zoom = 'fit'; layout(); };
+$('#zPage').onclick = () => { zoom = 'page'; layout(); stage.scrollTop = 0; };
+stage.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); zoomTo(scale * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .006), e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+{ let pin = null; const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  stage.addEventListener('touchstart', e => { if(e.touches.length === 2){ pin = {d:dist(e.touches), s:scale}; } }, {passive:true});
+  stage.addEventListener('touchmove', e => { if(!pin || e.touches.length !== 2) return; e.preventDefault(); const r = stage.getBoundingClientRect(); zoomTo(pin.s * dist(e.touches) / pin.d, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top); }, {passive:false});
+  stage.addEventListener('touchend', e => { if(e.touches.length < 2) pin = null; }, {passive:true}); }
 
 /* keyboard */
 document.addEventListener('keydown', e => {
@@ -667,7 +746,7 @@ $('#jsonIn').addEventListener('change', e => { const f = e.target.files[0]; if(!
       change(() => { site = s; site.uploads = site.uploads || []; pageId = site.pages[0].id; sel = null; }); closeDlg(); toast('Site opened'); } catch(err) { toast('That file is not a site file from this builder.'); } }; r.readAsText(f); e.target.value = ''; });
 
 /* ---------- start ---------- */
-renderRail(); updUndo();
+renderRail(); updUndo(); applyPanel();
 
 /* ---------- home: templates first, then your projects ---------- */
 const home = $('#home');
@@ -683,6 +762,7 @@ function openProject(id, data){
 function newProject(tpl){
   const s = blankSite(tpl); s.name = tpl === 'blank' ? 'Untitled site' : TEMPLATES[tpl].name + ' site';
   if(tpl === 'blank') s.pages[0].sections[0].props.logo = 'My site';
+  if(TEMPLATES[tpl] && TEMPLATES[tpl].phone) view = 'mobile';
   const id = uid('w'); projects.unshift({id, name:s.name, updated:Date.now(), tpl}); memOnly[id] = JSON.stringify(s);
   try { store.set(PK(id), s); store.set(LIST, projects); } catch(e) { toast('Browser storage is off: this project lasts until you close the page.'); }
   openProject(id, s);
@@ -691,11 +771,7 @@ function goHome(){ if(editing) endEdit(); clearTimeout(saveT); if(projId){ const
 function thumbOf(s, secs){ return `<div class="hthumb" aria-hidden="true" inert><div class="site" style="${themeVars(s.theme)}">${secs.map(x => renderSection(x, s)).join('')}</div></div>`; }
 function renderHome(){
   projects.sort((a, b) => b.updated - a.updated);
-  const tpls = ['blank', ...Object.keys(TEMPLATES).filter(k => k !== 'blank')];
-  $('#homeTpl').innerHTML = tpls.map(k => { const t = TEMPLATES[k];
-    if(k === 'blank') return `<div class="hcard blankc" data-new="blank" tabindex="0" role="button"><span class="hthumb plus"><b>+</b></span><b>Blank site</b><small>Start from nothing and add sections</small></div>`;
-    const tmp = {uploads:[], theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:THEMES[t.theme].radius != null ? THEMES[t.theme].radius : 14})};
-    return `<div class="hcard" data-new="${k}" tabindex="0" role="button">${thumbOf(tmp, t.build().slice(0, 3))}<b>${esc(t.name)}</b><small>${esc(t.desc)}</small></div>`; }).join('');
+  $('#homeTpl').innerHTML = tplCarousels('home');
   $('#homeProj').innerHTML = projects.length ? projects.map(p => { const s = loadProj(p.id); const secs = s ? s.pages[0].sections.slice(0, 3) : [];
     return `<div class="hcard proj" data-open="${p.id}" tabindex="0" role="button">${s ? thumbOf(s, secs) : '<span class="hthumb"></span>'}<b>${esc(p.name)}</b><small>${s ? s.pages.length + (s.pages.length > 1 ? ' pages' : ' page') + ' · ' : ''}Edited ${ago(p.updated)}</small>
       <span class="hacts"><button class="btn2 sm" data-expp="${p.id}">Export</button><button class="btn2 sm" data-copyp="${p.id}">Duplicate</button><button class="btn2 sm danger" data-delp="${p.id}">Delete</button></span></div>`; }).join('')
@@ -704,8 +780,8 @@ function renderHome(){
     media.map(u => `<figure class="hm"><span style="background-image:url('${u.src}')"></span><figcaption>${esc(u.label)}</figcaption><button class="hm-x" data-delm="${u.id}" aria-label="Delete ${esc(u.label)}">✕</button></figure>`).join('');
   fitThumbs();
 }
-function fitThumbs(){ requestAnimationFrame(() => $$('.hthumb .site', home).forEach(x => x.style.transform = `scale(${x.parentNode.clientWidth / 1200})`)); }
-addEventListener('resize', () => { if(!home.hidden) fitThumbs(); });
+function fitThumbs(){ fitIn(home); }
+addEventListener('resize', () => { if(!home.hidden) fitThumbs(); else if(tab === 'templates') fitIn($('#drawer')); });
 home.addEventListener('click', e => {
   const n = e.target.closest('[data-new]'), cp = e.target.closest('[data-copyp]'), dp = e.target.closest('[data-delp]'), op = e.target.closest('[data-open]');
   if(n) return newProject(n.dataset.new);
