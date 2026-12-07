@@ -105,13 +105,13 @@ function renderDrawer(){
   if(tab === 'templates'){
     h = `<h3 class="pt">Templates</h3><p class="sub">A whole page to start from. Every part stays editable.</p><div class="lib">` +
       Object.entries(TEMPLATES).map(([k, t]) => { const tmp = Object.assign(clone(site), {theme:Object.assign(clone(THEMES[t.theme]), {font:t.font, radius:14})}); const secs = t.build().slice(0, 3);
-        return `<div class="card" data-tpl="${k}" style="cursor:default"><div class="th"><div class="site" style="${themeVars(tmp.theme)}">${secs.map(s => renderSection(s, tmp)).join('')}</div></div><div class="meta"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="acts" style="margin:8px 0 0"><button class="btn2 sm pri" data-usetpl="${k}">Use for this page</button><button class="btn2 sm" data-addtpl="${k}">Add its sections</button></div></div></div>`; }).join('') + `</div>`;
+        return `<div class="libcard" data-tpl="${k}" style="cursor:default"><div class="th"><div class="site" style="${themeVars(tmp.theme)}">${secs.map(s => renderSection(s, tmp)).join('')}</div></div><div class="meta"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="acts" style="margin:8px 0 0"><button class="btn2 sm pri" data-usetpl="${k}">Use for this page</button><button class="btn2 sm" data-addtpl="${k}">Add its sections</button></div></div></div>`; }).join('') + `</div>`;
   }
   if(tab === 'sections'){
     const groups = {}; for(const [k, s] of Object.entries(SECTIONS)) (groups[s.group] = groups[s.group] || []).push([k, s]);
     h = `<h3 class="pt">Sections</h3><p class="sub">Drag onto the page, or click to add below the selected section.</p>` +
       Object.entries(groups).map(([g, items]) => `<p class="grp">${esc(g)}</p><div class="lib">` + items.map(([k, s]) => { const demo = {id:'demo', type:k, props:clone(s.props), elements:[]};
-        return `<div class="card" data-lib="section" data-type="${k}" tabindex="0"><div class="th">${thumbSite(renderSection(demo, site))}</div><div class="meta"><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></div></div>`; }).join('') + `</div>`).join('');
+        return `<div class="libcard" data-lib="section" data-type="${k}" tabindex="0"><div class="th">${thumbSite(renderSection(demo, site))}</div><div class="meta"><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></div></div>`; }).join('') + `</div>`).join('');
   }
   if(tab === 'elements'){
     const g = {heading:'<span class="g" style="font:400 26px Anton,Impact">Aa</span>', text:'<span class="g">¶ Text</span>', button:'<span class="g" style="background:#a6d83a;color:#10140a;border-radius:99px;padding:4px 12px">Button</span>', badge:'<span class="g">● Chip</span>', image:'<span class="g">▣</span>', phone:'<span class="g" style="border:2px solid;border-radius:6px;width:18px;height:30px;display:block"></span>', depth:'<span class="g" style="font:400 18px Anton">DEPTH</span>', shape:'<span class="g" style="width:30px;height:30px;border-radius:8px;background:currentColor;display:block"></span>', icon:'<span class="g">★</span>', divider:'<span class="g" style="width:44px;height:3px;background:currentColor;display:block"></span>'};

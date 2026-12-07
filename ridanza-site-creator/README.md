@@ -6,9 +6,9 @@ A no-code, no-AI, drag-and-drop website builder whose building blocks come from 
 
 ## What you can do
 
-- **Start from a template**: Ride app launch (the full Ridanza page), Product page, Riding club, Blank page.
+- **Start from a template**: Ride app launch (the full Ridanza page), Product page, Riding club, Vlog, Online shop, Link in bio, Video channel, Blank page.
   "Use for this page" replaces the page; "Add its sections" appends them.
-- **Drag sections** (17 of them) from the Sections drawer to a blue drop line between sections, or click to add below the selection.
+- **Drag sections** (28 of them, including shop, video and social blocks) from the Sections drawer to a blue drop line between sections, or click to add below the selection.
 - **Drag elements** (heading, paragraph, button, status chip, image, phone mockup, depth photo, shape, icon, line)
   onto any section and place them freely. They snap to the centre and to each other's edges (hold Shift to stop snapping).
   Corner handles resize; on text they scale the font.
@@ -47,3 +47,13 @@ count-up stats, carousel arrows, product thumbnails, nav progress bar and the de
   example; replace before publishing" (pack licence). Fine for this private prototype; swap them before any public site.
 - Overlay code and markup: MIT. Fonts: SIL OFL 1.1. Copy text: CC0.
 - The builder code here is new; it reimplements the Ridanza scroll effects rather than shipping `v2t-*.js`.
+
+## Common layouts behind the new templates
+
+- **Online shop**: announcement bar, header with search and cart, hero, perks (shipping, returns, secure checkout),
+  product grid with filter chips, shop by collection, reviews, shipping FAQ, discount sign-up, footer.
+  Follows common e-commerce homepage guidance: prominent search, categories surfaced early, few promos above the fold.
+- **Vlog**: featured latest episode, episode diary list, video grid, newsletter sign-up, footer with sponsorship links.
+- **Link in bio (social)**: avatar, handle, bio, follower stats, follow button, stacked link buttons, square photo feed, highlights.
+- **Video channel**: banner, round avatar with subscribe button and tabs, featured video, shorts row, latest and popular grids, about.
+All copy, prices and numbers in these templates are labelled samples.

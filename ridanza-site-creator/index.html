@@ -50,11 +50,11 @@ h3.pt{font-size:15px;margin:0 0 4px}
 .sub{color:var(--mut);font-size:12.5px;margin:0 0 14px}
 .grp{font-size:12px;font-weight:700;color:var(--mut);margin:18px 0 8px}
 .lib{display:grid;gap:10px}
-.card{border:1px solid var(--ln);border-radius:10px;overflow:hidden;background:var(--ui);cursor:grab;user-select:none;touch-action:none;transition:border-color .15s,transform .15s}
-.card:hover{border-color:var(--sel)}
-.card .th{height:120px;overflow:hidden;position:relative;background:#111;pointer-events:none}
-.card .th .site{position:absolute;left:0;top:0;width:1200px;transform:scale(.225);transform-origin:0 0;pointer-events:none}
-.card .meta{padding:8px 10px}.card b{display:block;font-size:13px}.card small{color:var(--mut);font-size:12px;line-height:1.35;display:block}
+.libcard{border:1px solid var(--ln);border-radius:10px;overflow:hidden;background:var(--ui);cursor:grab;user-select:none;touch-action:none;transition:border-color .15s,transform .15s}
+.libcard:hover{border-color:var(--sel)}
+.libcard .th{height:120px;overflow:hidden;position:relative;background:#111;pointer-events:none}
+.libcard .th .site{position:absolute;left:0;top:0;width:1200px;transform:scale(.242);transform-origin:0 0;pointer-events:none}
+.libcard>.meta{padding:8px 10px}.libcard>.meta>b{display:block;font-size:13px}.libcard>.meta>small{color:var(--mut);font-size:12px;line-height:1.35;display:block}
 .eg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .et{border:1px solid var(--ln);border-radius:10px;background:var(--ui2);height:84px;display:grid;place-items:center;align-content:center;gap:6px;cursor:grab;user-select:none;touch-action:none;font-size:12px;color:var(--mut);padding:6px;text-align:center}
 .et:hover{border-color:var(--sel);color:var(--ink)}
@@ -156,7 +156,7 @@ hr{border:0;border-top:1px solid var(--ln);margin:16px 0}
   #siteName{width:90px}
   header{gap:4px;padding:0 8px}.btn2{padding:0 10px}.tb .sep,#redo{display:none}
 }
-@media (max-width:620px){.app{grid-template-columns:minmax(0,1fr) 210px 52px}.zoom{right:278px}aside.drawer,aside.insp{padding:12px 10px 40px}.card .th{height:90px}.card .th .site{transform:scale(.16)}}
+@media (max-width:620px){.app{grid-template-columns:minmax(0,1fr) 210px 52px}.zoom{right:278px}aside.drawer,aside.insp{padding:12px 10px 40px}.libcard .th{height:90px}.libcard .th .site{transform:scale(.16)}}
 </style>
 <script src="lib.js"></script>
 </head>
